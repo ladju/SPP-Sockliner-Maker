@@ -11,7 +11,7 @@
     SUPPLIERS: 'pwi_spp_sockliner_suppliers_v1',
     COVER_PRESETS: 'pwi_spp_sockliner_covers_v1',
     INSERT_PRESETS: 'pwi_spp_sockliner_inserts_v1',
-    STAGES: 'pwi_spp_sockliner_stages_v1',
+    STAGES: 'pwi_spp_sockliner_stages_v2',
     REQUESTER: 'pwi_spp_sockliner_requester_v1'
   };
 
@@ -94,18 +94,15 @@
   ];
 
   const DEFAULT_STAGES = [
-    'PROTO',
     'GTM 1',
     'GTM 2',
-    'CFM',
-    'SMS',
-    'CS 1',
-    'CS 2',
-    'CS 3',
-    'EXT',
-    'BUY READY',
-    'TRIAL',
-    'PROD'
+    'LINE CFM',
+    'RE-LINE CFM',
+    'SALESMAN SAMPLE',
+    'PROD CFM',
+    'SPEED/SMU',
+    'XTR',
+    'EXT'
   ];
 
   // Built-in Customized Model Rules derived directly from PWI SPP Sockliner templates
