@@ -1971,13 +1971,13 @@
         companyAddr1: 'Jalan Lanud Gorda KM. 68 Desa Julang',
         companyAddr2: 'Kecamatan Cikande Kabupaten Serang',
         companyTel: 'Telp. (0254) 402-301~303, Fax (0254) 402 304',
-        date: curSheet?.header?.date || new Date().toISOString().slice(0, 10),
+        date: localISO(0),
         requestBy: curSheet?.header?.requestBy || safeGetRawStorage(STORAGE_KEYS.REQUESTER) || 'BRIAN TRI',
         model: nextRule.name,
         stage: curSheet?.header?.stage || 'GTM 2',
         season: curSheet?.header?.season || 'S1-28',
         department: 'DEVELOPMENT - NEW BALANCE',
-        xfd: curSheet?.header?.xfd || ''
+        xfd: localISO(7)
       },
       items: []
     };
@@ -3604,6 +3604,10 @@ try {
   // --------------------------------------------------------------------------
   // 11. BOOTSTRAP ON LOAD (CLEAN EMPTY SHEET)
   // --------------------------------------------------------------------------
+  function localISO(offDays = 0) {
+    const d = new Date(); d.setDate(d.getDate() + offDays);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
   const firstRule = appState.modelRules[0];
   appState.sheets = [
     {
@@ -3616,13 +3620,13 @@ try {
         companyAddr1: 'Jalan Lanud Gorda KM. 68 Desa Julang',
         companyAddr2: 'Kecamatan Cikande Kabupaten Serang',
         companyTel: 'Telp. (0254) 402-301~303, Fax (0254) 402 304',
-        date: new Date().toISOString().slice(0, 10),
+        date: localISO(0),
         requestBy: safeGetRawStorage(STORAGE_KEYS.REQUESTER) || 'BRIAN TRI',
         model: firstRule?.name || 'KIDS 574',
         stage: 'GTM 2',
         season: 'S1-28',
         department: 'DEVELOPMENT - NEW BALANCE',
-        xfd: ''
+        xfd: localISO(7)
       },
       items: []
     }
