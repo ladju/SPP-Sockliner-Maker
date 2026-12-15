@@ -6285,11 +6285,14 @@ button, input, select, textarea {
     supBox.innerHTML = appState.suppliers.map((sup, i) => {
       const isBuiltIn = DEFAULT_SUPPLIERS.includes(sup);
       return `
-        <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid #f1f5f9;font-size:12px;">
-          <strong>${escHtml(sup)}</strong>
-          ${isBuiltIn
-            ? '<span style="font-size:10.5px;color:#94a3b8;font-weight:600;">Built-in</span>'
-            : `<button type="button" class="btn btn-danger-soft btn-xs" data-del-sup="${i}">Remove</button>`}
+        <div data-sup-row="${i}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-bottom:1px solid #f1f5f9;font-size:12px;">
+          <strong style="flex:1;min-width:0;">${escHtml(sup)}</strong>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button type="button" class="btn btn-light btn-xs" data-edit-sup="${i}">Edit</button>
+            ${isBuiltIn
+              ? '<span style="font-size:10.5px;color:#94a3b8;font-weight:600;">Built-in</span>'
+              : `<button type="button" class="btn btn-danger-soft btn-xs" data-del-sup="${i}">Remove</button>`}
+          </div>
         </div>
       `;
     }).join('');
@@ -6454,6 +6457,65 @@ button, input, select, textarea {
   });
 
   document.getElementById('supplierListBox').addEventListener('click', (e) => {
+    const editBtn = e.target.closest('[data-edit-sup]');
+    if (editBtn) {
+      const idx = Number(editBtn.dataset.editSup);
+      const oldName = appState.suppliers[idx];
+      const row = editBtn.closest('[data-sup-row]');
+      if (!row || oldName === undefined) return;
+      row.innerHTML = `
+        <input type="text" class="field-input" data-edit-sup-input="${idx}" value="${escHtml(oldName)}" maxlength="80" style="flex:1;min-width:0;padding:4px 8px;font-size:12px;" />
+        <button type="button" class="btn btn-primary-blue btn-xs" data-save-sup="${idx}">Save</button>
+        <button type="button" class="btn btn-light btn-xs" data-cancel-sup="${idx}">Cancel</button>
+      `;
+      const inp = row.querySelector('[data-edit-sup-input]');
+      inp.focus();
+      inp.select();
+      return;
+    }
+
+    const saveBtn = e.target.closest('[data-save-sup]');
+    if (saveBtn) {
+      const idx = Number(saveBtn.dataset.saveSup);
+      const oldName = appState.suppliers[idx];
+      const row = saveBtn.closest('[data-sup-row]');
+      const inp = row?.querySelector('[data-edit-sup-input]');
+      const newName = (inp?.value || '').trim().toUpperCase().slice(0, 80);
+      if (!newName) return;
+      if (newName !== oldName) {
+        appState.suppliers[idx] = newName;
+        appState.suppliers = Array.from(new Set(appState.suppliers));
+        saveStoredJson(STORAGE_KEYS.SUPPLIERS, appState.suppliers);
+
+        appState.coverPresets.forEach(p => { if (p.supplier === oldName) p.supplier = newName; });
+        appState.insertPresets.forEach(p => { if (p.supplier === oldName) p.supplier = newName; });
+        saveStoredJson(STORAGE_KEYS.COVER_PRESETS, appState.coverPresets);
+        saveStoredJson(STORAGE_KEYS.INSERT_PRESETS, appState.insertPresets);
+
+        appState.modelRules.forEach(r => {
+          if (r.coverSupplier === oldName) r.coverSupplier = newName;
+          if (r.insertSupplier === oldName) r.insertSupplier = newName;
+        });
+        saveStoredJson(STORAGE_KEYS.MODEL_RULES, appState.modelRules);
+
+        appState.sheets.forEach(sh => {
+          (sh.items || []).forEach(it => {
+            if (it.coverSupplier === oldName) it.coverSupplier = newName;
+            if (it.insertSupplier === oldName) it.insertSupplier = newName;
+          });
+        });
+        renderAll();
+        showToast(`Renamed supplier "${oldName}" → "${newName}"`, 'success');
+      }
+      renderCatalogModalLists();
+      return;
+    }
+
+    if (e.target.closest('[data-cancel-sup]')) {
+      renderCatalogModalLists();
+      return;
+    }
+
     const btn = e.target.closest('[data-del-sup]');
     if (!btn) return;
     const idx = Number(btn.dataset.delSup);
