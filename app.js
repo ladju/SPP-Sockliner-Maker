@@ -1207,13 +1207,47 @@
       `;
     } else {
       items.forEach((item, idx) => {
-        // Insert A4 Landscape Page Break visual banner every 6 items (matching Excel rowBreak id=29, 47...)
+        // Insert A4 Landscape Page Break + Repeating PWI Header every 6 items (matching Excel Print_Titles $2:$11)
         if (idx > 0 && idx % 6 === 0) {
           const pageNo = Math.floor(idx / 6) + 1;
           tbodiesHtml += `
             <tbody>
               <tr class="page-break-row">
-                <td colspan="18">A4 Landscape Page Break — Start of Printed Page ${pageNo} (Header Rows 2–11 Repeat Automatically in Excel)</td>
+                <td colspan="18">Page ${pageNo} — Repeating Header</td>
+              </tr>
+              <tr>
+                <td colspan="18" style="padding:10px 12px;background:#ffffff;">
+                  <div class="spp-doc-header">
+                    <img src="${window.PWI_LOGO_DATA_URL}" alt="Logo PWI" class="spp-pwi-logo" />
+                    <div class="spp-company-lines">
+                      <div class="spp-company-name">${escHtml(h.companyName)}</div>
+                      <div class="spp-company-addr">${escHtml(h.companyAddr1)}</div>
+                      <div class="spp-company-addr">${escHtml(h.companyAddr2)}</div>
+                      <div class="spp-company-addr">${escHtml(h.companyTel)}</div>
+                    </div>
+                  </div>
+                  <div class="spp-meta-grid" style="margin-bottom:0;">
+                    <table class="spp-meta-table">
+                      <tr><td class="spp-meta-lbl">DATE</td><td class="spp-meta-colon">:</td><td>${escHtml(formatDisplayDate(h.date))}</td></tr>
+                      <tr><td class="spp-meta-lbl">Request By</td><td class="spp-meta-colon">:</td><td>${escHtml(h.requestBy || '—')}</td></tr>
+                      <tr><td class="spp-meta-lbl">MODEL</td><td class="spp-meta-colon">:</td><td>${escHtml(h.model || sh.name)}</td></tr>
+                    </table>
+                    <table class="spp-meta-table">
+                      <tr><td class="spp-meta-lbl" style="width:70px;">STAGE</td><td class="spp-meta-colon">:</td><td>${escHtml(h.stage)}</td></tr>
+                      <tr><td class="spp-meta-lbl" style="width:70px;">SEASON</td><td class="spp-meta-colon">:</td><td>${escHtml(h.season)}</td></tr>
+                      <tr><td colspan="3">&nbsp;</td></tr>
+                    </table>
+                    <div class="spp-dept-box">
+                      <div class="spp-dept-title">${escHtml(h.department || 'DEVELOPMENT - NEW BALANCE')}</div>
+                      <div class="spp-xfd-line"><span>XFD :</span><span>${escHtml(formatDisplayDate(h.xfd))}</span></div>
+                    </div>
+                  </div>
+                </td>
+              </tr>
+              <tr class="spp-th-row">
+                <th>NO</th><th colspan="3">DESCRIPTION</th><th>ART#</th><th>COLOR</th>
+                <th class="th-compact">THICKNESS</th><th class="th-compact">GENDER</th><th colspan="2">SIZE</th>
+                <th>QTY</th><th>UNIT</th><th>SUPPLIER</th><th>Component</th><th>STAGE</th><th colspan="2">Remark</th><th>Picture</th>
               </tr>
             </tbody>
           `;
