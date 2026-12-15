@@ -1231,7 +1231,8 @@
           const sp = spanByStartIdx.get(idx) || { startIdx: idx, endIdx: idx };
           const spanCount = sp.endIdx - sp.startIdx + 1;
           const rowSpan = spanCount * 3;
-          const hasImg = Boolean(item.picture);
+          const hasColorImg = Boolean(item.pictureColor);
+          const hasLogoImg = Boolean(item.picture);
           const mergeAboveBtn = idx > 0
             ? `<button type="button" class="btn btn-subtle btn-xs" data-toggle-merge-pic="${idx}" title="Merge this Picture cell with the item above">Merge ↑</button>`
             : '';
@@ -1241,21 +1242,33 @@
 
           picCellHtml = `
             <td rowspan="${rowSpan}" class="${spanCount > 1 ? 'picture-Merged-tall' : ''}">
-              <div class="picture-box" tabindex="0" data-pic-idx="${idx}" title="Click here and press Ctrl+V to paste screenshot, or drag & drop image">
-                ${hasImg ? `
-                  <img src="${escHtml(item.picture)}" alt="Sockliner Artwork ${idx + 1}" class="picture-preview-img" />
-                ` : `
-                  <div style="text-align:center;font-family:var(--font-sans);color:#64748b;font-size:11px;">
-                    <div style="font-weight:700;color:#334155;">Click &amp; Ctrl+V to Paste</div>
-                    <div>or drop sockliner artwork</div>
-                  </div>
-                `}
+              <div class="picture-box">
+                <!-- 1st Picture: Color Swatch -->
+                <div class="pic-slot-zone pic-slot-color" tabindex="0" data-pic-idx="${idx}" data-pic-slot="pictureColor" title="1st: Click & Ctrl+V to paste Color Swatch, or drop image">
+                  ${hasColorImg ? `
+                    <img src="${escHtml(item.pictureColor)}" alt="Color Swatch ${idx + 1}" />
+                    <button type="button" class="pic-slot-clear" data-clear-pic="${idx}" data-pic-slot="pictureColor" title="Remove Color Swatch">✕</button>
+                  ` : `
+                    <div class="pic-slot-label">1. Color Swatch (Ctrl+V / Drop)</div>
+                  `}
+                </div>
+
+                <!-- 2nd Picture: Logo / Sockliner Artwork -->
+                <div class="pic-slot-zone pic-slot-logo" tabindex="0" data-pic-idx="${idx}" data-pic-slot="picture" title="2nd: Click & Ctrl+V to paste Logo / Sockliner, or drop image">
+                  ${hasLogoImg ? `
+                    <img src="${escHtml(item.picture)}" alt="Sockliner Artwork ${idx + 1}" class="picture-preview-img" />
+                    <button type="button" class="pic-slot-clear" data-clear-pic="${idx}" data-pic-slot="picture" title="Remove Logo Artwork">✕</button>
+                  ` : `
+                    <div class="pic-slot-label">2. Logo / Sockliner (Ctrl+V / Drop)</div>
+                  `}
+                </div>
+
                 <div class="picture-overlay-tools" style="font-family:var(--font-sans);">
-                  <button type="button" class="btn btn-light btn-xs" data-upload-pic="${idx}">Upload</button>
+                  <button type="button" class="btn btn-light btn-xs" data-upload-pic="${idx}" data-pic-slot="pictureColor">+ Color</button>
+                  <button type="button" class="btn btn-light btn-xs" data-upload-pic="${idx}" data-pic-slot="picture">+ Logo</button>
                   <button type="button" class="btn btn-light btn-xs" data-sketch-pic="${idx}" title="Generate schematic from Remark colors">Auto Sketch</button>
                   ${mergeAboveBtn}
                   ${unmergeBelowBtn}
-                  ${hasImg ? `<button type="button" class="btn btn-danger-soft btn-xs" data-clear-pic="${idx}" title="Remove image">✕</button>` : ''}
                 </div>
               </div>
             </td>
@@ -1744,7 +1757,8 @@
     const uploadPic = e.target.closest('[data-upload-pic]');
     if (uploadPic) {
       e.stopPropagation();
-      triggerPictureFileUpload(Number(uploadPic.dataset.uploadPic));
+      const slot = uploadPic.dataset.picSlot || 'picture';
+      triggerPictureFileUpload(Number(uploadPic.dataset.uploadPic), slot);
       return;
     }
 
@@ -1770,8 +1784,9 @@
     if (clearPic) {
       e.stopPropagation();
       const idx = Number(clearPic.dataset.clearPic);
+      const slot = clearPic.dataset.picSlot || 'picture';
       if (sh.items[idx]) {
-        sh.items[idx].picture = null;
+        sh.items[idx][slot] = null;
         renderLiveExcelPaper();
       }
       return;
@@ -1807,7 +1822,7 @@
     reader.readAsDataURL(file);
   }
 
-  function triggerPictureFileUpload(idx) {
+  function triggerPictureFileUpload(idx, slot = 'picture') {
     const inp = document.createElement('input');
     inp.type = 'file';
     inp.accept = 'image/png,image/jpeg,image/webp,image/gif';
@@ -1817,9 +1832,9 @@
       loadValidatedImageFile(f, (dataUrl) => {
         const sh = getActiveSheet();
         if (sh?.items?.[idx]) {
-          sh.items[idx].picture = dataUrl;
+          sh.items[idx][slot] = dataUrl;
           renderLiveExcelPaper();
-          showToast(`Uploaded picture into Row #${idx + 1}`, 'success');
+          showToast(`Uploaded ${slot === 'pictureColor' ? 'Color Swatch' : 'Logo'} into Row #${idx + 1}`, 'success');
         }
       });
     };
@@ -1830,6 +1845,7 @@
     const picBox = e.target.closest('[data-pic-idx]');
     if (!picBox) return;
     const idx = Number(picBox.dataset.picIdx);
+    const slot = picBox.dataset.picSlot || 'picture';
     const clipItems = e.clipboardData?.items || [];
     for (const ci of clipItems) {
       if (ci.type && ci.type.startsWith('image/')) {
@@ -1837,9 +1853,9 @@
         loadValidatedImageFile(ci.getAsFile(), (dataUrl) => {
           const sh = getActiveSheet();
           if (sh?.items?.[idx]) {
-            sh.items[idx].picture = dataUrl;
+            sh.items[idx][slot] = dataUrl;
             renderLiveExcelPaper();
-            showToast(`Pasted picture into Row #${idx + 1}!`, 'success');
+            showToast(`Pasted ${slot === 'pictureColor' ? 'Color Swatch' : 'Logo'} into Row #${idx + 1}!`, 'success');
           }
         });
         return;
@@ -1866,14 +1882,15 @@
     e.stopPropagation();
     picBox.classList.remove('drag-active');
     const idx = Number(picBox.dataset.picIdx);
+    const slot = picBox.dataset.picSlot || 'picture';
     const file = e.dataTransfer?.files?.[0];
     if (file) {
       loadValidatedImageFile(file, (dataUrl) => {
         const sh = getActiveSheet();
         if (sh?.items?.[idx]) {
-          sh.items[idx].picture = dataUrl;
+          sh.items[idx][slot] = dataUrl;
           renderLiveExcelPaper();
-          showToast(`Dropped picture into Row #${idx + 1}!`, 'success');
+          showToast(`Dropped ${slot === 'pictureColor' ? 'Color Swatch' : 'Logo'} into Row #${idx + 1}!`, 'success');
         }
       });
     }
@@ -3383,15 +3400,19 @@
         if (!covered.has(localIdx)) {
           const sp = spanMap.get(localIdx);
           const rSpan = (sp.endIdx - sp.startIdx + 1) * 3;
-          // Find picture from lead or original span owner
+          let colorSrc = it.pictureColor;
           let picSrc = it.picture;
-          if (!picSrc) {
+          if (!picSrc || !colorSrc) {
             for (let scan = start + localIdx; scan >= 0; scan--) {
-              if (items[scan]?.picture) { picSrc = items[scan].picture; break; }
-              if (!items[scan]?.mergePicWithAbove) break;
+              if (!colorSrc && items[scan]?.pictureColor) colorSrc = items[scan].pictureColor;
+              if (!picSrc && items[scan]?.picture) picSrc = items[scan].picture;
+              if ((colorSrc && picSrc) || !items[scan]?.mergePicWithAbove) break;
             }
           }
-          picTd = `<td rowspan="${rSpan}" style="text-align:center;">${picSrc ? `<img src="${escHtml(picSrc)}" style="max-width:98%;max-height:${(sp.endIdx - sp.startIdx + 1) * 95}px;object-fit:contain;" />` : ''}</td>`;
+          const spanH = (sp.endIdx - sp.startIdx + 1) * 95;
+          const colorHtml = colorSrc ? `<img src="${escHtml(colorSrc)}" style="max-width:98%;max-height:26px;object-fit:contain;display:block;margin:0 auto 2px;" />` : '';
+          const logoHtml = picSrc ? `<img src="${escHtml(picSrc)}" style="max-width:98%;max-height:${colorSrc ? Math.max(40, spanH - 30) : spanH}px;object-fit:contain;display:block;margin:0 auto;" />` : '';
+          picTd = `<td rowspan="${rSpan}" style="text-align:center;">${colorHtml}${logoHtml}</td>`;
         }
 
         return `

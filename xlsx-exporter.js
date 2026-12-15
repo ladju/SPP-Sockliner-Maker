@@ -575,21 +575,22 @@
       addMerge(rStart, 18, rEnd, 18, 21);
 
       const leadItem = items[span.startIdx];
-      const picDataUrl = leadItem?.picture;
-      if (picDataUrl) {
-        const mediaIdx = mediaPool.registerImage(picDataUrl);
-        if (mediaIdx !== null) {
-          const rId = `rId${drawingRels.length + 1}`;
-          drawingRels.push({ rId, target: `../media/${mediaPool.files[mediaIdx].name}` });
-          // Column R is 0-indexed col 17. Width 55 chars ~= 3,660,000 EMUs.
-          // Row rStart (1-based) is 0-indexed (rStart - 1). Bottom row rEnd has height 60pt = 762,000 EMUs.
-          drawingAnchorsXml.push(`
+      const colorDataUrl = leadItem?.pictureColor;
+      const logoDataUrl = leadItem?.picture;
+
+      const addColRAnchor = (dataUrl, fromRow0, fromRowOff, toRow0, toRowOff, nameLabel) => {
+        if (!dataUrl) return;
+        const mediaIdx = mediaPool.registerImage(dataUrl);
+        if (mediaIdx === null) return;
+        const rId = `rId${drawingRels.length + 1}`;
+        drawingRels.push({ rId, target: `../media/${mediaPool.files[mediaIdx].name}` });
+        drawingAnchorsXml.push(`
   <xdr:twoCellAnchor editAs="oneCell">
-    <xdr:from><xdr:col>17</xdr:col><xdr:colOff>95250</xdr:colOff><xdr:row>${rStart - 1}</xdr:row><xdr:rowOff>95250</xdr:rowOff></xdr:from>
-    <xdr:to><xdr:col>17</xdr:col><xdr:colOff>3480000</xdr:colOff><xdr:row>${rEnd - 1}</xdr:row><xdr:rowOff>685800</xdr:rowOff></xdr:to>
+    <xdr:from><xdr:col>17</xdr:col><xdr:colOff>95250</xdr:colOff><xdr:row>${fromRow0}</xdr:row><xdr:rowOff>${fromRowOff}</xdr:rowOff></xdr:from>
+    <xdr:to><xdr:col>17</xdr:col><xdr:colOff>3480000</xdr:colOff><xdr:row>${toRow0}</xdr:row><xdr:rowOff>${toRowOff}</xdr:rowOff></xdr:to>
     <xdr:pic>
       <xdr:nvPicPr>
-        <xdr:cNvPr id="${10 + sIdx}" name="Sockliner Picture ${sIdx + 1}"/>
+        <xdr:cNvPr id="${10 + sIdx * 2 + (nameLabel === 'Logo' ? 1 : 0)}" name="Sockliner ${nameLabel} ${sIdx + 1}"/>
         <xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr>
       </xdr:nvPicPr>
       <xdr:blipFill>
@@ -602,7 +603,16 @@
     </xdr:pic>
     <xdr:clientData/>
   </xdr:twoCellAnchor>`);
-        }
+      };
+
+      if (colorDataUrl && logoDataUrl) {
+        // 1st Picture (Color Swatch) in top ~45pt of rStart, 2nd Picture (Logo) below it through rEnd
+        addColRAnchor(colorDataUrl, rStart - 1, 50000, rStart - 1, 560000, 'Color');
+        addColRAnchor(logoDataUrl, rStart - 1, 590000, rEnd - 1, 685800, 'Logo');
+      } else if (colorDataUrl) {
+        addColRAnchor(colorDataUrl, rStart - 1, 50000, rStart - 1, 560000, 'Color');
+      } else if (logoDataUrl) {
+        addColRAnchor(logoDataUrl, rStart - 1, 95250, rEnd - 1, 685800, 'Logo');
       }
     });
 

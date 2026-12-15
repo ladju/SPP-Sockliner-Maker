@@ -1148,6 +1148,87 @@ button, input, select, textarea {
   max-height: 340px;
 }
 
+.pic-slot-zone {
+  width: 100%;
+  border: 1px dashed #cbd5e1;
+  border-radius: 6px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+  outline: none;
+  position: relative;
+  background: #ffffff;
+  transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.pic-slot-zone:hover {
+  background-color: #f8fafc;
+  border-color: #94a3b8;
+}
+
+.pic-slot-zone:focus {
+  background-color: #eff6ff;
+  border-color: #2563eb;
+  box-shadow: inset 0 0 0 1.5px #2563eb;
+}
+
+.pic-slot-zone.drag-active {
+  background-color: #dbeafe;
+  border-color: #2563eb;
+}
+
+.pic-slot-color {
+  min-height: 34px;
+}
+
+.pic-slot-color img {
+  max-width: 100%;
+  max-height: 46px;
+  object-fit: contain;
+  display: block;
+}
+
+.pic-slot-logo {
+  min-height: 82px;
+  flex: 1;
+}
+
+.pic-slot-label {
+  font-family: var(--font-sans);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #64748b;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.pic-slot-clear {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1px solid #fecaca;
+  background: rgba(254, 242, 242, 0.92);
+  color: #dc2626;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+.pic-slot-clear:hover {
+  background: #fee2e2;
+}
+
 .picture-overlay-tools {
   display: flex;
   flex-wrap: wrap;
