@@ -1567,3 +1567,6 @@ button, input, select, textarea {
     text-align: center;
   }
 }
+
+.print-cfg { display:inline-flex; align-items:center; gap:4px; font-size:11px; color:#cbd5e1; }
+.print-cfg select { font-size:12px; padding:3px 4px; border-radius:6px; }

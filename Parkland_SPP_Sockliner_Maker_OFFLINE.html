@@ -1575,6 +1575,9 @@ button, input, select, textarea {
     text-align: center;
   }
 }
+
+.print-cfg { display:inline-flex; align-items:center; gap:4px; font-size:11px; color:#cbd5e1; }
+.print-cfg select { font-size:12px; padding:3px 4px; border-radius:6px; }
 </style>
 </head>
 <body>
@@ -1636,6 +1639,11 @@ button, input, select, textarea {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           <span>Offline App (.html)</span>
         </button>
+
+        <label class="print-cfg" title="Max rows per printed page. Merged-picture packs are never split across pages."><span>Rows/page</span>
+          <select id="printRowsSel"><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option></select></label>
+        <label class="print-cfg" title="Print row height"><span>Density</span>
+          <select id="printDensitySel"><option value="normal">Normal</option><option value="compact">Compact</option><option value="tight">Tight</option></select></label>
 
         <button type="button" id="printLandscapeBtn" class="btn btn-primary-blue" title="Print A4 Landscape SPP Sheet (6 items per page)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
@@ -4538,10 +4546,11 @@ button, input, select, textarea {
         </tbody>
       `;
     } else {
+      const pageStartNo = new Map(computePageRanges(items).map((r, i) => [r[0], i + 1]));
       items.forEach((item, idx) => {
         // Insert A4 Landscape Page Break + Repeating PWI Header every 6 items (matching Excel Print_Titles $2:$11)
-        if (idx > 0 && idx % 6 === 0) {
-          const pageNo = Math.floor(idx / 6) + 1;
+        if (idx > 0 && pageStartNo.has(idx)) {
+          const pageNo = pageStartNo.get(idx);
           tbodiesHtml += `
             <tbody>
               <tr class="page-break-row">
@@ -6735,6 +6744,28 @@ button, input, select, textarea {
     }
   });
 
+  // ---- Print settings & pack-aware pagination ----
+  const PRINT_CFG_KEY = 'pwi_spp_print_cfg_v1';
+  const printCfg = (() => {
+    try { return Object.assign({ rows: 6, density: 'normal' }, JSON.parse(localStorage.getItem(PRINT_CFG_KEY) || '{}')); }
+    catch (e) { return { rows: 6, density: 'normal' }; }
+  })();
+  const PRINT_DENSITY = { normal: [34, 12, 34], compact: [23, 9, 23], tight: [17, 7, 17] };
+  // Returns [[start,end),...] page ranges; a merged-picture pack is never split.
+  function computePageRanges(items) {
+    const max = Math.max(1, Number(printCfg.rows) || 6);
+    const spans = window.computePictureSpans(items);
+    const ranges = [];
+    let start = 0, cur = 0;
+    spans.forEach(sp => {
+      const len = sp.endIdx - sp.startIdx + 1;
+      if (cur > 0 && cur + len > max) { ranges.push([start, sp.startIdx]); start = sp.startIdx; cur = 0; }
+      cur += len;
+    });
+    if (items.length > start) ranges.push([start, items.length]);
+    return ranges;
+  }
+
   // Direct A4 Landscape Print (6 items per page with repeated PWI header)
   function buildPrintPagesForActiveSheet() {
     const container = document.getElementById('print-exact-container');
@@ -6745,8 +6776,9 @@ button, input, select, textarea {
     const h = sh.header;
     const items = sh.items;
 
-    for (let start = 0; start < items.length; start += 6) {
-      const pageItems = items.slice(start, start + 6);
+    const dens = PRINT_DENSITY[printCfg.density] || PRINT_DENSITY.normal;
+    for (const [start, endIdx] of computePageRanges(items)) {
+      const pageItems = items.slice(start, endIdx);
       // Re-compute spans clipped to this 6-item A4 page
       const localItems = pageItems.map((it, idx) => ({
         ...it,
@@ -6775,7 +6807,7 @@ button, input, select, textarea {
               if ((colorSrc && picSrc) || !items[scan]?.mergePicWithAbove) break;
             }
           }
-          const spanH = (sp.endIdx - sp.startIdx + 1) * 95;
+          const spanH = (sp.endIdx - sp.startIdx + 1) * (dens[0] + dens[1] + dens[2] + 6);
           const colorHtml = colorSrc ? `<img src="${escHtml(colorSrc)}" style="max-width:98%;max-height:26px;object-fit:contain;display:block;margin:0 auto 2px;" />` : '';
           const logoHtml = picSrc ? `<img src="${escHtml(picSrc)}" style="max-width:98%;max-height:${colorSrc ? Math.max(40, spanH - 30) : spanH}px;object-fit:contain;display:block;margin:0 auto;" />` : '';
           picTd = `<td rowspan="${rSpan}" style="text-align:center;">${colorHtml}${logoHtml}</td>`;
@@ -6784,7 +6816,7 @@ button, input, select, textarea {
         return `
           <tr>
             <td rowspan="3" style="text-align:center;">${globalNo}</td>
-            <td style="height:34pt;">${escHtml(it.coverDesc)}</td>
+            <td style="height:${dens[0]}pt;">${escHtml(it.coverDesc)}</td>
             <td rowspan="3" style="text-align:center;font-size:9pt;">${escHtml(it.art)}</td>
             <td style="text-align:center;">${escHtml(it.coverColor)}</td>
             <td></td>
@@ -6799,7 +6831,7 @@ button, input, select, textarea {
             ${picTd}
           </tr>
           <tr>
-            <td style="height:12pt;"></td>
+            <td style="height:${dens[1]}pt;"></td>
             <td></td>
             <td></td>
             <td></td>
@@ -6807,7 +6839,7 @@ button, input, select, textarea {
             <td style="text-align:center;font-size:6.5pt;font-weight:700;">${sh.showProcessInMidRow ? escHtml(`PROCESS: ${it.process}`) : ''}</td>
           </tr>
           <tr>
-            <td style="height:34pt;">${escHtml(it.insertDesc)}</td>
+            <td style="height:${dens[2]}pt;">${escHtml(it.insertDesc)}</td>
             <td style="text-align:center;">${escHtml(it.insertColor)}</td>
             <td style="text-align:center;font-weight:700;font-size:8.5pt;">${escHtml(it.thickness)}</td>
             <td style="text-align:center;">${escHtml(it.insertSupplier)}</td>
@@ -6817,7 +6849,7 @@ button, input, select, textarea {
       }).join('');
 
       const pageEl = document.createElement('div');
-      pageEl.className = 'print-a4-page';
+      pageEl.className = 'print-a4-page density-' + printCfg.density;
       pageEl.innerHTML = `
         <div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:4px;">
           <img src="${window.PWI_LOGO_DATA_URL}" style="width:74px;height:60px;object-fit:contain;" />
@@ -6864,6 +6896,18 @@ button, input, select, textarea {
       container.appendChild(pageEl);
     }
   }
+
+  const rowsSel = document.getElementById('printRowsSel');
+  const densSel = document.getElementById('printDensitySel');
+  rowsSel.value = String(printCfg.rows);
+  densSel.value = printCfg.density;
+  const savePrintCfg = () => {
+    printCfg.rows = Number(rowsSel.value); printCfg.density = densSel.value;
+    try { localStorage.setItem(PRINT_CFG_KEY, JSON.stringify(printCfg)); } catch (e) {}
+    renderAll();
+  };
+  rowsSel.addEventListener('change', savePrintCfg);
+  densSel.addEventListener('change', savePrintCfg);
 
   document.getElementById('printLandscapeBtn').addEventListener('click', () => {
     const sh = getActiveSheet();

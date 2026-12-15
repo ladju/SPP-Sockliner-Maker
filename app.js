@@ -1206,10 +1206,11 @@
         </tbody>
       `;
     } else {
+      const pageStartNo = new Map(computePageRanges(items).map((r, i) => [r[0], i + 1]));
       items.forEach((item, idx) => {
         // Insert A4 Landscape Page Break + Repeating PWI Header every 6 items (matching Excel Print_Titles $2:$11)
-        if (idx > 0 && idx % 6 === 0) {
-          const pageNo = Math.floor(idx / 6) + 1;
+        if (idx > 0 && pageStartNo.has(idx)) {
+          const pageNo = pageStartNo.get(idx);
           tbodiesHtml += `
             <tbody>
               <tr class="page-break-row">
@@ -3403,6 +3404,28 @@
     }
   });
 
+  // ---- Print settings & pack-aware pagination ----
+  const PRINT_CFG_KEY = 'pwi_spp_print_cfg_v1';
+  const printCfg = (() => {
+    try { return Object.assign({ rows: 6, density: 'normal' }, JSON.parse(localStorage.getItem(PRINT_CFG_KEY) || '{}')); }
+    catch (e) { return { rows: 6, density: 'normal' }; }
+  })();
+  const PRINT_DENSITY = { normal: [34, 12, 34], compact: [23, 9, 23], tight: [17, 7, 17] };
+  // Returns [[start,end),...] page ranges; a merged-picture pack is never split.
+  function computePageRanges(items) {
+    const max = Math.max(1, Number(printCfg.rows) || 6);
+    const spans = window.computePictureSpans(items);
+    const ranges = [];
+    let start = 0, cur = 0;
+    spans.forEach(sp => {
+      const len = sp.endIdx - sp.startIdx + 1;
+      if (cur > 0 && cur + len > max) { ranges.push([start, sp.startIdx]); start = sp.startIdx; cur = 0; }
+      cur += len;
+    });
+    if (items.length > start) ranges.push([start, items.length]);
+    return ranges;
+  }
+
   // Direct A4 Landscape Print (6 items per page with repeated PWI header)
   function buildPrintPagesForActiveSheet() {
     const container = document.getElementById('print-exact-container');
@@ -3413,8 +3436,9 @@
     const h = sh.header;
     const items = sh.items;
 
-    for (let start = 0; start < items.length; start += 6) {
-      const pageItems = items.slice(start, start + 6);
+    const dens = PRINT_DENSITY[printCfg.density] || PRINT_DENSITY.normal;
+    for (const [start, endIdx] of computePageRanges(items)) {
+      const pageItems = items.slice(start, endIdx);
       // Re-compute spans clipped to this 6-item A4 page
       const localItems = pageItems.map((it, idx) => ({
         ...it,
@@ -3443,7 +3467,7 @@
               if ((colorSrc && picSrc) || !items[scan]?.mergePicWithAbove) break;
             }
           }
-          const spanH = (sp.endIdx - sp.startIdx + 1) * 95;
+          const spanH = (sp.endIdx - sp.startIdx + 1) * (dens[0] + dens[1] + dens[2] + 6);
           const colorHtml = colorSrc ? `<img src="${escHtml(colorSrc)}" style="max-width:98%;max-height:26px;object-fit:contain;display:block;margin:0 auto 2px;" />` : '';
           const logoHtml = picSrc ? `<img src="${escHtml(picSrc)}" style="max-width:98%;max-height:${colorSrc ? Math.max(40, spanH - 30) : spanH}px;object-fit:contain;display:block;margin:0 auto;" />` : '';
           picTd = `<td rowspan="${rSpan}" style="text-align:center;">${colorHtml}${logoHtml}</td>`;
@@ -3452,7 +3476,7 @@
         return `
           <tr>
             <td rowspan="3" style="text-align:center;">${globalNo}</td>
-            <td style="height:34pt;">${escHtml(it.coverDesc)}</td>
+            <td style="height:${dens[0]}pt;">${escHtml(it.coverDesc)}</td>
             <td rowspan="3" style="text-align:center;font-size:9pt;">${escHtml(it.art)}</td>
             <td style="text-align:center;">${escHtml(it.coverColor)}</td>
             <td></td>
@@ -3467,7 +3491,7 @@
             ${picTd}
           </tr>
           <tr>
-            <td style="height:12pt;"></td>
+            <td style="height:${dens[1]}pt;"></td>
             <td></td>
             <td></td>
             <td></td>
@@ -3475,7 +3499,7 @@
             <td style="text-align:center;font-size:6.5pt;font-weight:700;">${sh.showProcessInMidRow ? escHtml(`PROCESS: ${it.process}`) : ''}</td>
           </tr>
           <tr>
-            <td style="height:34pt;">${escHtml(it.insertDesc)}</td>
+            <td style="height:${dens[2]}pt;">${escHtml(it.insertDesc)}</td>
             <td style="text-align:center;">${escHtml(it.insertColor)}</td>
             <td style="text-align:center;font-weight:700;font-size:8.5pt;">${escHtml(it.thickness)}</td>
             <td style="text-align:center;">${escHtml(it.insertSupplier)}</td>
@@ -3485,7 +3509,7 @@
       }).join('');
 
       const pageEl = document.createElement('div');
-      pageEl.className = 'print-a4-page';
+      pageEl.className = 'print-a4-page density-' + printCfg.density;
       pageEl.innerHTML = `
         <div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:4px;">
           <img src="${window.PWI_LOGO_DATA_URL}" style="width:74px;height:60px;object-fit:contain;" />
@@ -3532,6 +3556,18 @@
       container.appendChild(pageEl);
     }
   }
+
+  const rowsSel = document.getElementById('printRowsSel');
+  const densSel = document.getElementById('printDensitySel');
+  rowsSel.value = String(printCfg.rows);
+  densSel.value = printCfg.density;
+  const savePrintCfg = () => {
+    printCfg.rows = Number(rowsSel.value); printCfg.density = densSel.value;
+    try { localStorage.setItem(PRINT_CFG_KEY, JSON.stringify(printCfg)); } catch (e) {}
+    renderAll();
+  };
+  rowsSel.addEventListener('change', savePrintCfg);
+  densSel.addEventListener('change', savePrintCfg);
 
   document.getElementById('printLandscapeBtn').addEventListener('click', () => {
     const sh = getActiveSheet();
