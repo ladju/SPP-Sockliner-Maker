@@ -1,0 +1,3496 @@
+/* ==========================================================================
+   SPP SOCKLINER ORDER MAKER — CORE APPLICATION & MODEL RULES ENGINE
+   PT Parkland World Indonesia (Development - New Balance)
+   ========================================================================== */
+
+(function () {
+  'use strict';
+
+  const STORAGE_KEYS = {
+    MODEL_RULES: 'pwi_spp_sockliner_model_rules_v1',
+    SUPPLIERS: 'pwi_spp_sockliner_suppliers_v1',
+    COVER_PRESETS: 'pwi_spp_sockliner_covers_v1',
+    INSERT_PRESETS: 'pwi_spp_sockliner_inserts_v1',
+    STAGES: 'pwi_spp_sockliner_stages_v1',
+    REQUESTER: 'pwi_spp_sockliner_requester_v1'
+  };
+
+  const DEFAULT_SUPPLIERS = [
+    'LONG JOHN (IDN)',
+    'DONG JIN',
+    'CBMJ',
+    'INHOUSE',
+    'ORTHOLITE',
+    'DAE DONG'
+  ];
+
+  const DEFAULT_COVER_PRESETS = [
+    {
+      id: 'cov_lj_vepm5_nodye',
+      description: 'LJ-B1-1-VEPM5 NO DYE, 44.0IN',
+      color: 'NO DYE',
+      supplier: 'LONG JOHN (IDN)',
+      isBuiltIn: true
+    },
+    {
+      id: 'cov_djt_visa_nodye',
+      description: 'DJT-119-E-VISA TERRY R100 NO DYE, 44in ',
+      color: 'NO DYE',
+      supplier: 'DONG JIN',
+      isBuiltIn: true
+    },
+    {
+      id: 'cov_lj_vepm5_black',
+      description: 'LJ-B1-1-VEPM5 BLACK, 44.0IN',
+      color: 'BLACK',
+      supplier: 'LONG JOHN (IDN)',
+      isBuiltIn: true
+    },
+    {
+      id: 'cov_djt_visa_black',
+      description: 'DJT-119-E-VISA TERRY R100 BLACK, 44in',
+      color: 'BLACK',
+      supplier: 'DONG JIN',
+      isBuiltIn: true
+    },
+    {
+      id: 'cov_rec_mesh_nodye',
+      description: 'RECYCLED POLYESTER MESH R100 NO DYE, 44.0IN',
+      color: 'NO DYE',
+      supplier: 'LONG JOHN (IDN)',
+      isBuiltIn: true
+    }
+  ];
+
+  const DEFAULT_INSERT_PRESETS = [
+    {
+      id: 'ins_reinsert_diecut',
+      description: 'ReInsert DCEVA35C(40% recycle), Die Cut',
+      color: '17-4402 TCX PANTONE  NEUTRAL GREY',
+      supplier: 'CBMJ',
+      isBuiltIn: true
+    },
+    {
+      id: 'ins_reinsert_molded',
+      description: 'ReInsert DCEVA35C(40% recycle), Molded',
+      color: '17-4402 TCX PANTONE  NEUTRAL GREY',
+      supplier: 'CBMJ',
+      isBuiltIn: true
+    },
+    {
+      id: 'ins_ortholite_molded',
+      description: 'Ortholite Recycled Foam, Molded',
+      color: '17-4402 TCX PANTONE  NEUTRAL GREY',
+      supplier: 'ORTHOLITE',
+      isBuiltIn: true
+    },
+    {
+      id: 'ins_pu_molded',
+      description: 'PU Molded Sockliner Insert',
+      color: 'BLACK',
+      supplier: 'DAE DONG',
+      isBuiltIn: true
+    }
+  ];
+
+  const DEFAULT_STAGES = [
+    'PROTO',
+    'GTM 1',
+    'GTM 2',
+    'CFM',
+    'SMS',
+    'CS 1',
+    'CS 2',
+    'CS 3',
+    'EXT',
+    'BUY READY',
+    'TRIAL',
+    'PROD'
+  ];
+
+  // Built-in Customized Model Rules derived directly from PWI SPP Sockliner templates
+  const DEFAULT_MODEL_RULES = [
+    {
+      id: 'rule_kids_574',
+      name: 'KIDS 574',
+      projectType: 'KIDS',
+      defaultProcess: 'Screen Print',
+      sheetTab: 'KIDS 574',
+      coverDesc: 'LJ-B1-1-VEPM5 NO DYE, 44.0IN',
+      coverColor: 'NO DYE',
+      coverSupplier: 'LONG JOHN (IDN)',
+      insertDesc: 'ReInsert DCEVA35C(40% recycle), Die Cut',
+      insertColor: '17-4402 TCX PANTONE  NEUTRAL GREY',
+      insertSupplier: 'CBMJ',
+      picGroupMode: 'gp_sep_i',
+      multiplySlashQty: true,
+      genderRules: [
+        {
+          gender: 'G',
+          prefixes: ['G574', 'GS574', 'G'],
+          defaultSize: '4M',
+          process: 'Screen Print',
+          thickness: '4mm',
+          baseQty: 12,
+          coverRemarkTpl: 'W/ HEAT TRANSFER LOGO:  "NB"+"new balance" + "574": {LOGO_COLOR},as design.\n15mm insert logo space from rear edge ',
+          insertRemarkTpl: 'WThickness EVA 4mm, W/ Hardness 35+/_3 W/ skived arch'
+        },
+        {
+          gender: 'P',
+          prefixes: ['P574', 'PS574', 'P'],
+          defaultSize: '13M',
+          process: 'Screen Print',
+          thickness: '4mm',
+          baseQty: 12,
+          coverRemarkTpl: 'W/ HEAT TRANSFER LOGO:  "NB"+"new balance" + "574": {LOGO_COLOR},as design.\n15mm insert logo space from rear edge ',
+          insertRemarkTpl: 'WThickness EVA 4mm, W/ Hardness 35+/_3 W/ skived arch'
+        },
+        {
+          gender: 'I',
+          prefixes: ['I574', 'INF574', 'I'],
+          defaultSize: '5W',
+          process: 'Screen Print',
+          thickness: '4mm',
+          baseQty: 12,
+          coverRemarkTpl: 'W/ HEAT TRANSFER LOGO: "new-b" + "new balance": {LOGO_COLOR}\n12mm insert logo space from rear edge',
+          insertRemarkTpl: 'WThickness EVA 4mm, W/ Hardness 35+/_3, Without skived arch'
+        }
+      ]
+    },
+    {
+      id: 'rule_kids_603',
+      name: 'KIDS 603',
+      projectType: 'KIDS',
+      defaultProcess: 'Screen Print',
+      sheetTab: 'KIDS 603',
+      coverDesc: 'DJT-119-E-VISA TERRY R100 NO DYE, 44in ',
+      coverColor: 'NO DYE',
+      coverSupplier: 'DONG JIN',
+      insertDesc: 'ReInsert DCEVA35C(40% recycle), Die Cut',
+      insertColor: '17-4402 TCX PANTONE  NEUTRAL GREY',
+      insertSupplier: 'CBMJ',
+      picGroupMode: 'merge_all',
+      multiplySlashQty: true,
+      genderRules: [
+        {
+          gender: 'G',
+          prefixes: ['G603', 'GS603', 'G'],
+          defaultSize: '4M',
+          process: 'Screen Print',
+          thickness: '4mm',
+          baseQty: 12,
+          coverRemarkTpl: 'W/ Heat transfer flying "NB" color: {LOGO_COLOR} coloro. 15mm insert logo space from rear edge ',
+          insertRemarkTpl: 'WThickness EVA 4mm, W/ Hardness 35+/_3 W/ skived arch'
+        },
+        {
+          gender: 'P',
+          prefixes: ['P603', 'PS603', 'P'],
+          defaultSize: '13M',
+          process: 'Screen Print',
+          thickness: '4mm',
+          baseQty: 12,
+          coverRemarkTpl: 'W/ Heat transfer flying "NB" color: {LOGO_COLOR} coloro. 15mm insert logo space from rear edge ',
+          insertRemarkTpl: 'WThickness EVA 4mm, W/ Hardness 35+/_3 W/ skived arch'
+        },
+        {
+          gender: 'I',
+          prefixes: ['I603', 'INF603', 'I'],
+          defaultSize: '5M',
+          process: 'Screen Print',
+          thickness: '3mm',
+          baseQty: 12,
+          coverRemarkTpl: 'W/ Heat transfer flying "NB" color: {LOGO_COLOR} coloro. 10mm insert logo space from rear edge ',
+          insertRemarkTpl: 'WThickness EVA 3mm, W/ Hardness 35+/_3, Without skived arch'
+        }
+      ]
+    },
+    {
+      id: 'rule_kids_9060',
+      name: 'KIDS 9060',
+      projectType: 'KIDS',
+      defaultProcess: 'Sublimation',
+      sheetTab: 'KIDS 9060',
+      coverDesc: 'LJ-B1-1-VEPM5 NO DYE, 44.0IN',
+      coverColor: 'NO DYE',
+      coverSupplier: 'LONG JOHN (IDN)',
+      insertDesc: 'ReInsert DCEVA35C(40% recycle), Die Cut',
+      insertColor: '17-4402 TCX PANTONE  NEUTRAL GREY',
+      insertSupplier: 'CBMJ',
+      picGroupMode: 'gp_sep_i',
+      multiplySlashQty: true,
+      genderRules: [
+        {
+          gender: 'G',
+          prefixes: ['G9060', 'GS9060', 'G'],
+          defaultSize: '4M',
+          process: 'Sublimation',
+          thickness: '4mm',
+          baseQty: 12,
+          coverRemarkTpl: 'W/ SUBLIMATION PRINT GRAPHIC + LOGO "NB 9060": {LOGO_COLOR} as design.\n15mm insert logo space from rear edge',
+          insertRemarkTpl: 'WThickness EVA 4mm, W/ Hardness 35+/_3 W/ skived arch'
+        },
+        {
+          gender: 'P',
+          prefixes: ['P9060', 'PS9060', 'P'],
+          defaultSize: '13M',
+          process: 'Sublimation',
+          thickness: '4mm',
+          baseQty: 12,
+          coverRemarkTpl: 'W/ SUBLIMATION PRINT GRAPHIC + LOGO "NB 9060": {LOGO_COLOR} as design.\n15mm insert logo space from rear edge',
+          insertRemarkTpl: 'WThickness EVA 4mm, W/ Hardness 35+/_3 W/ skived arch'
+        },
+        {
+          gender: 'I',
+          prefixes: ['I9060', 'INF9060', 'I'],
+          defaultSize: '5M',
+          process: 'Sublimation',
+          thickness: '3mm',
+          baseQty: 12,
+          coverRemarkTpl: 'W/ SUBLIMATION PRINT LOGO "new-b": {LOGO_COLOR}\n12mm insert logo space from rear edge',
+          insertRemarkTpl: 'WThickness EVA 3mm, W/ Hardness 35+/_3, Without skived arch'
+        }
+      ]
+    },
+    {
+      id: 'rule_adult_9060',
+      name: 'ADULT 9060',
+      projectType: 'ADULT / LIFESTYLE',
+      defaultProcess: 'Screen Print',
+      sheetTab: '9060',
+      coverDesc: 'LJ-B1-1-VEPM5 NO DYE, 44.0IN',
+      coverColor: 'NO DYE',
+      coverSupplier: 'LONG JOHN (IDN)',
+      insertDesc: 'Ortholite / ReInsert DCEVA35C, Molded',
+      insertColor: '17-4402 TCX PANTONE  NEUTRAL GREY',
+      insertSupplier: 'CBMJ',
+      picGroupMode: 'merge_all',
+      multiplySlashQty: true,
+      genderRules: [
+        {
+          gender: 'U',
+          prefixes: ['U9060', 'U'],
+          defaultSize: '9M',
+          process: 'Screen Print',
+          thickness: '4mm',
+          baseQty: 12,
+          coverRemarkTpl: 'W/ SCREEN PRINT LOGO "NB"+"new balance": {LOGO_COLOR} as design.\n15mm insert logo space from rear edge',
+          insertRemarkTpl: 'WThickness EVA 4mm, W/ Hardness 35+/_3 W/ skived arch'
+        },
+        {
+          gender: 'M',
+          prefixes: ['M9060', 'M'],
+          defaultSize: '9M',
+          process: 'Screen Print',
+          thickness: '4mm',
+          baseQty: 12,
+          coverRemarkTpl: 'W/ SCREEN PRINT LOGO "NB"+"new balance": {LOGO_COLOR} as design.\n15mm insert logo space from rear edge',
+          insertRemarkTpl: 'WThickness EVA 4mm, W/ Hardness 35+/_3 W/ skived arch'
+        },
+        {
+          gender: 'W',
+          prefixes: ['W9060', 'W'],
+          defaultSize: '7W',
+          process: 'Screen Print',
+          thickness: '4mm',
+          baseQty: 12,
+          coverRemarkTpl: 'W/ SCREEN PRINT LOGO "NB"+"new balance": {LOGO_COLOR} as design.\n15mm insert logo space from rear edge',
+          insertRemarkTpl: 'WThickness EVA 4mm, W/ Hardness 35+/_3 W/ skived arch'
+        }
+      ]
+    },
+    {
+      id: 'rule_smu_204l',
+      name: '204L SMU',
+      projectType: 'SMU / COLLAB',
+      defaultProcess: 'Digital Print',
+      sheetTab: '204L',
+      coverDesc: 'LJ-B1-1-VEPM5 NO DYE, 44.0IN',
+      coverColor: 'NO DYE',
+      coverSupplier: 'LONG JOHN (IDN)',
+      insertDesc: 'ReInsert DCEVA35C(40% recycle), Die Cut',
+      insertColor: '17-4402 TCX PANTONE  NEUTRAL GREY',
+      insertSupplier: 'CBMJ',
+      picGroupMode: 'gp_sep_i',
+      multiplySlashQty: true,
+      genderRules: [
+        {
+          gender: 'U',
+          prefixes: ['U204L', '204L', 'U'],
+          defaultSize: '9M',
+          process: 'Digital Print',
+          thickness: '4mm',
+          baseQty: 12,
+          coverRemarkTpl: 'W/ DIGITAL PRINT ARTWORK + "NB" LOGO: {LOGO_COLOR} as SMU design.\n15mm insert logo space from rear edge',
+          insertRemarkTpl: 'WThickness EVA 4mm, W/ Hardness 35+/_3 W/ skived arch'
+        },
+        {
+          gender: 'G',
+          prefixes: ['G204L', 'G'],
+          defaultSize: '4M',
+          process: 'Digital Print',
+          thickness: '4mm',
+          baseQty: 12,
+          coverRemarkTpl: 'W/ DIGITAL PRINT ARTWORK + "NB" LOGO: {LOGO_COLOR} as SMU design.\n15mm insert logo space from rear edge',
+          insertRemarkTpl: 'WThickness EVA 4mm, W/ Hardness 35+/_3 W/ skived arch'
+        },
+        {
+          gender: 'P',
+          prefixes: ['P204L', 'P'],
+          defaultSize: '13M',
+          process: 'Digital Print',
+          thickness: '4mm',
+          baseQty: 12,
+          coverRemarkTpl: 'W/ DIGITAL PRINT ARTWORK + "NB" LOGO: {LOGO_COLOR} as SMU design.\n15mm insert logo space from rear edge',
+          insertRemarkTpl: 'WThickness EVA 4mm, W/ Hardness 35+/_3 W/ skived arch'
+        },
+        {
+          gender: 'I',
+          prefixes: ['I204L', 'I'],
+          defaultSize: '5M',
+          process: 'Digital Print',
+          thickness: '3mm',
+          baseQty: 12,
+          coverRemarkTpl: 'W/ DIGITAL PRINT LOGO "new-b": {LOGO_COLOR}\n12mm insert logo space from rear edge',
+          insertRemarkTpl: 'WThickness EVA 3mm, W/ Hardness 35+/_3, Without skived arch'
+        }
+      ]
+    }
+  ];
+
+  // --------------------------------------------------------------------------
+  // 1. UTILITIES & STORAGE HELPERS
+  // --------------------------------------------------------------------------
+  function deepClone(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  function escHtml(val) {
+    return String(val ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function formatDisplayDate(isoStr) {
+    if (!isoStr) return '—';
+    const m = String(isoStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return isoStr;
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const day = Number(m[3]);
+    const mon = months[Number(m[2]) - 1] || m[2];
+    return `${day}-${mon}-${m[1]}`;
+  }
+
+  function showToast(msg, tone = 'info') {
+    const stack = document.getElementById('toastStack');
+    if (!stack) return;
+    const div = document.createElement('div');
+    div.className = `toast-msg toast-${tone}`;
+    div.textContent = msg;
+    stack.appendChild(div);
+    setTimeout(() => {
+      div.style.opacity = '0';
+      div.style.transform = 'translateY(8px)';
+      setTimeout(() => div.remove(), 220);
+    }, 3400);
+  }
+
+  function safeGetRawStorage(key) {
+    try {
+      return window.localStorage ? window.localStorage.getItem(key) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function safeSetRawStorage(key, val) {
+    try {
+      if (window.localStorage) window.localStorage.setItem(key, val);
+    } catch (e) {
+      /* ignore sandbox or quota errors */
+    }
+  }
+
+  function loadStoredJson(key, fallback) {
+    try {
+      const raw = safeGetRawStorage(key);
+      if (!raw) return deepClone(fallback);
+      const parsed = JSON.parse(raw);
+      return parsed || deepClone(fallback);
+    } catch (e) {
+      return deepClone(fallback);
+    }
+  }
+
+  function saveStoredJson(key, value) {
+    safeSetRawStorage(key, JSON.stringify(value));
+  }
+
+  function sanitizeModelRules(list) {
+    if (!Array.isArray(list) || !list.length) return deepClone(DEFAULT_MODEL_RULES);
+    const cleaned = [];
+    list.slice(0, 100).forEach((r, idx) => {
+      if (!r || typeof r !== 'object') return;
+      const gRules = Array.isArray(r.genderRules) ? r.genderRules : [];
+      const cleanGenders = gRules.slice(0, 20).map(g => ({
+        gender: String(g?.gender || 'G').trim().toUpperCase().slice(0, 10) || 'G',
+        prefixes: (Array.isArray(g?.prefixes) ? g.prefixes : String(g?.prefixes || '').split(','))
+          .map(p => String(p).trim().toUpperCase())
+          .filter(Boolean),
+        defaultSize: String(g?.defaultSize || '4M').trim().toUpperCase().slice(0, 20),
+        process: String(g?.process || r.defaultProcess || 'Screen Print').trim().slice(0, 40),
+        thickness: String(g?.thickness || '4mm').trim().slice(0, 20),
+        baseQty: Math.max(1, Number(g?.baseQty) || 12),
+        coverRemarkTpl: String(g?.coverRemarkTpl || '').slice(0, 500),
+        insertRemarkTpl: String(g?.insertRemarkTpl || '').slice(0, 500)
+      }));
+      if (!cleanGenders.length) return;
+      cleaned.push({
+        id: String(r.id || `rule_${Date.now()}_${idx}`),
+        name: String(r.name || 'CUSTOM MODEL').trim().toUpperCase().slice(0, 60),
+        projectType: String(r.projectType || 'KIDS').trim().toUpperCase().slice(0, 60),
+        defaultProcess: String(r.defaultProcess || 'Screen Print').trim().slice(0, 40),
+        sheetTab: String(r.sheetTab || r.name || 'SPP').trim().toUpperCase().slice(0, 31),
+        coverDesc: String(r.coverDesc || '').slice(0, 240),
+        coverColor: String(r.coverColor || 'NO DYE').slice(0, 120),
+        coverSupplier: String(r.coverSupplier || 'LONG JOHN (IDN)').trim().toUpperCase().slice(0, 80),
+        insertDesc: String(r.insertDesc || '').slice(0, 240),
+        insertColor: String(r.insertColor || '').slice(0, 120),
+        insertSupplier: String(r.insertSupplier || 'CBMJ').trim().toUpperCase().slice(0, 80),
+        picGroupMode: ['gp_sep_i', 'merge_all', 'individual'].includes(r.picGroupMode) ? r.picGroupMode : 'gp_sep_i',
+        multiplySlashQty: r.multiplySlashQty !== false,
+        genderRules: cleanGenders
+      });
+    });
+    return cleaned.length ? cleaned : deepClone(DEFAULT_MODEL_RULES);
+  }
+
+  // --------------------------------------------------------------------------
+  // 2. CRISP SOCKLINER TECHNICAL SKETCH GENERATOR (CANVAS -> PNG DATA URL)
+  // --------------------------------------------------------------------------
+  const NAMED_SWATCH_HEX = [
+    ['SIGNAL PINK', '#f45d96'],
+    ['OVERTIME PINK', '#d85b88'],
+    ['PINK SATIN', '#e66c9c'],
+    ['VIOLET CRUSH', '#8b5fbf'],
+    ['BLACK', '#18181b'],
+    ['BRIGHTON GREY', '#b8bdc4'],
+    ['NEUTRAL GREY', '#8e9399'],
+    ['WHITE', '#f8fafc'],
+    ['TEAM RED', '#9e2332'],
+    ['BLAZE ORANGE', '#f9631e'],
+    ['ORANGE FROST', '#f8b98b'],
+    ['HEIRLOOM PEACH', '#f3a987'],
+    ['SKY BLUE', '#3588c8'],
+    ['BRIGHT SKY', '#7fc4dc'],
+    ['HERITAGE BLUE', '#3c6e97'],
+    ['VINTAGE INDIGO', '#2c3d59'],
+    ['RAINSHADOW', '#4b5b73'],
+    ['MICRO GREEN', '#4eb86b'],
+    ['ACADIA', '#69a84f']
+  ];
+
+  function resolveColorSwatches(remarkText) {
+    const upper = String(remarkText || '').toUpperCase();
+    const found = [];
+    // Extract patterns like "SIGNAL PINK/152-64-30" or "RAINSHADOW/127-48-17"
+    const re = /([A-Z][A-Z\s]{1,22}?)\s*\/\s*(\d{3}-\d{2}-\d{2})/g;
+    let m;
+    while ((m = re.exec(upper)) !== null) {
+      const cname = m[1].trim().replace(/^(?:COLOR|SPLASH|BORDER|LOGO)\s+/i, '');
+      const code = m[2];
+      let hex = '#475569';
+      for (const [kw, h] of NAMED_SWATCH_HEX) {
+        if (cname.includes(kw)) {
+          hex = h;
+          break;
+        }
+      }
+      if (!found.some(s => s.code === code && s.name === cname)) {
+        found.push({ name: cname, code, hex });
+      }
+      if (found.length >= 3) break;
+    }
+    if (!found.length) {
+      for (const [kw, hex] of NAMED_SWATCH_HEX) {
+        if (upper.includes(kw)) {
+          found.push({ name: kw, code: 'COLORO', hex });
+          if (found.length >= 2) break;
+        }
+      }
+    }
+    if (!found.length) {
+      found.push({ name: 'PRIMARY LOGO', code: '145-17-00', hex: '#1e293b' });
+    }
+    return found;
+  }
+
+  function generateSocklinerSketchDataUrl(opts) {
+    const process = String(opts.process || 'Screen Print').toLowerCase();
+    const remark = String(opts.coverRemark || '');
+    const model = String(opts.model || '');
+    const gender = String(opts.gender || 'G').toUpperCase();
+    const swatches = resolveColorSwatches(remark);
+
+    const isInfantNewB = /new-b/i.test(remark) || (gender === 'I' && /574|9060|204/.test(model));
+    const isFlyingNb = /flying\s*"?nb"?/i.test(remark) || /603/.test(model);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 420;
+    canvas.height = isInfantNewB ? 240 : 390;
+    const ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Treatment label top-right
+    ctx.fillStyle = '#1e293b';
+    ctx.font = 'bold 14px Arial, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`TREATMENT: ${process}`, 165, 24);
+
+    // Leader line from sockliner heel to treatment
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(118, 20);
+    ctx.lineTo(160, 20);
+    ctx.stroke();
+
+    // Draw Coloro Swatch Bars on right side
+    swatches.forEach((sw, i) => {
+      const bx = 165;
+      const by = 36 + i * 36;
+      const bw = 240;
+      const bh = 33;
+      ctx.fillStyle = sw.hex;
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.strokeRect(bx, by, bw, bh);
+
+      const isLight = sw.hex === '#f8fafc' || sw.hex === '#b8bdc4' || sw.hex === '#f8b98b';
+      ctx.fillStyle = isLight ? '#0f172a' : '#ffffff';
+      ctx.font = 'bold 10.5px Arial, sans-serif';
+      ctx.fillText(sw.name.slice(0, 22), bx + 8, by + 13);
+      ctx.font = '10px monospace';
+      ctx.fillText(`COLORO REF #: ${sw.code}`, bx + 8, by + 27);
+      ctx.textAlign = 'right';
+      ctx.fillText('(S)', bx + bw - 8, by + 15);
+      ctx.textAlign = 'left';
+    });
+
+    // Draw Sockliner Heel Contour Shape on Left
+    ctx.save();
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 1.8;
+    ctx.fillStyle = '#fcfcfd';
+
+    if (isInfantNewB) {
+      // Compact horizontal heel cup view (like Row 18-20 in image.png)
+      ctx.beginPath();
+      ctx.moveTo(24, 38);
+      ctx.quadraticCurveTo(105, 25, 146, 85);
+      ctx.quadraticCurveTo(160, 140, 136, 195);
+      ctx.quadraticCurveTo(95, 224, 34, 206);
+      ctx.quadraticCurveTo(14, 130, 24, 38);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // "new-b" graphic
+      ctx.fillStyle = swatches[0].hex === '#f8fafc' ? '#1e293b' : swatches[0].hex;
+      ctx.font = '900 28px Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('new-b', 86, 128);
+      ctx.font = 'bold 9.5px Arial, sans-serif';
+      ctx.fillText('new balance', 86, 145);
+    } else {
+      // Upright heel contour (like G/P in image.png)
+      ctx.beginPath();
+      ctx.moveTo(36, 36);
+      ctx.lineTo(138, 36);
+      ctx.bezierCurveTo(156, 145, 162, 265, 138, 332);
+      ctx.bezierCurveTo(116, 376, 56, 376, 34, 332);
+      ctx.bezierCurveTo(12, 265, 18, 145, 36, 36);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      const primaryColor = swatches[0].hex === '#f8fafc' ? '#1e293b' : swatches[0].hex;
+      const secondaryColor = (swatches[1]?.hex && swatches[1].hex !== '#f8fafc') ? swatches[1].hex : primaryColor;
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = primaryColor;
+      ctx.font = 'italic 900 34px Arial, sans-serif';
+      ctx.fillText('NB', 88, 222);
+
+      if (!isFlyingNb) {
+        ctx.font = 'bold 12px Arial, sans-serif';
+        ctx.fillText('new balance', 88, 240);
+
+        // Starburst / Splash badge for 574/model number
+        const modelNumMatch = model.match(/\d{3,4}/);
+        const badgeText = modelNumMatch ? modelNumMatch[0] : 'NB';
+        const cx = 88;
+        const cy = 285;
+        ctx.beginPath();
+        const spikes = 16;
+        for (let s = 0; s < spikes * 2; s++) {
+          const rad = (s % 2 === 0) ? 40 : 27;
+          const ang = (s * Math.PI) / spikes;
+          const px = cx + Math.cos(ang) * rad * 1.18;
+          const py = cy + Math.sin(ang) * rad * 0.78;
+          if (s === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fillStyle = secondaryColor;
+        ctx.fill();
+        ctx.strokeStyle = swatches[2]?.hex || '#18181b';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'italic 900 20px Arial, sans-serif';
+        ctx.fillText(badgeText, cx, cy + 7);
+      } else {
+        // 15mm rear edge dimension arrow
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(88, 238);
+        ctx.lineTo(88, 360);
+        ctx.stroke();
+        ctx.fillStyle = '#475569';
+        ctx.font = 'bold 10px monospace';
+        ctx.fillText('15mm rear space', 88, 310);
+      }
+    }
+    ctx.restore();
+    return canvas.toDataURL('image/png');
+  }
+
+  // --------------------------------------------------------------------------
+  // 3. APPLICATION STATE & SAMPLE WORKBOOK BUILDER
+  // --------------------------------------------------------------------------
+  function sanitizeMaterialPresets(rawList, defaults) {
+    if (!Array.isArray(rawList) || !rawList.length) return deepClone(defaults);
+    const out = [];
+    rawList.slice(0, 150).forEach((p, idx) => {
+      if (!p || typeof p !== 'object') return;
+      const desc = String(p.description || '').slice(0, 220);
+      if (!desc.trim()) return;
+      out.push({
+        id: String(p.id || `mat_${Date.now()}_${idx}`),
+        description: desc,
+        color: String(p.color || 'NO DYE').slice(0, 120),
+        supplier: String(p.supplier || 'CBMJ').trim().toUpperCase().slice(0, 80),
+        isBuiltIn: Boolean(p.isBuiltIn)
+      });
+    });
+    return out.length ? out : deepClone(defaults);
+  }
+
+  const appState = {
+    modelRules: sanitizeModelRules(loadStoredJson(STORAGE_KEYS.MODEL_RULES, DEFAULT_MODEL_RULES)),
+    suppliers: Array.from(new Set([...DEFAULT_SUPPLIERS, ...loadStoredJson(STORAGE_KEYS.SUPPLIERS, DEFAULT_SUPPLIERS)])),
+    coverPresets: sanitizeMaterialPresets(loadStoredJson(STORAGE_KEYS.COVER_PRESETS, DEFAULT_COVER_PRESETS), DEFAULT_COVER_PRESETS),
+    insertPresets: sanitizeMaterialPresets(loadStoredJson(STORAGE_KEYS.INSERT_PRESETS, DEFAULT_INSERT_PRESETS), DEFAULT_INSERT_PRESETS),
+    stages: Array.from(new Set([...DEFAULT_STAGES, ...loadStoredJson(STORAGE_KEYS.STAGES, DEFAULT_STAGES)])),
+    sheets: [],
+    activeSheetIdx: 0,
+    editingRuleId: null,
+    editingGenderRulesDraft: [],
+    activeCatalogTab: 'covers',
+    pendingCatalogTarget: null
+  };
+
+  function ensureSupplierRegistered(supName) {
+    const clean = String(supName || '').trim().toUpperCase().slice(0, 80);
+    if (clean && !appState.suppliers.includes(clean)) {
+      appState.suppliers.push(clean);
+      saveStoredJson(STORAGE_KEYS.SUPPLIERS, appState.suppliers);
+    }
+    return clean;
+  }
+
+  function findMatchingPreset(presets, desc, supplier) {
+    const dNorm = String(desc || '').trim().toUpperCase();
+    const sNorm = String(supplier || '').trim().toUpperCase();
+    if (!dNorm) return null;
+    return presets.find(p =>
+      p.description.trim().toUpperCase() === dNorm &&
+      (!sNorm || p.supplier.trim().toUpperCase() === sNorm)
+    ) || presets.find(p => p.description.trim().toUpperCase() === dNorm) || null;
+  }
+
+  function buildMaterialPresetOptionsHtml(presets, curDesc, curSupplier, addLabel) {
+    const matched = findMatchingPreset(presets, curDesc, curSupplier);
+    let html = '';
+    if (!matched && String(curDesc || '').trim()) {
+      const shortDesc = String(curDesc).trim().slice(0, 40);
+      html += `<option value="__CURRENT__" selected>Custom: ${escHtml(shortDesc)}${curSupplier ? ` [${escHtml(curSupplier)}]` : ''}</option>`;
+    }
+    html += presets.map(p => {
+      const sel = matched && matched.id === p.id ? 'selected' : '';
+      return `<option value="${escHtml(p.id)}" ${sel}>${escHtml(p.description.trim())} — [${escHtml(p.supplier)}]</option>`;
+    }).join('');
+    html += `<option value="__ADD_NEW__">${escHtml(addLabel)}</option>`;
+    return html;
+  }
+
+  function getRuleById(ruleId) {
+    return appState.modelRules.find(r => r.id === ruleId) || appState.modelRules[0];
+  }
+
+  function getActiveSheet() {
+    return appState.sheets[appState.activeSheetIdx] || appState.sheets[0];
+  }
+
+  function getActiveSheetRule() {
+    const sh = getActiveSheet();
+    return getRuleById(sh?.modelRuleId);
+  }
+
+  // Match ART# against Gender Grouping (Prefix Pattern) — Longest prefix wins!
+  function matchGenderRuleByArt(rule, artCode) {
+    const cleanArt = String(artCode || '').trim().toUpperCase();
+    const gList = rule?.genderRules || [];
+    if (!gList.length) return null;
+    if (!cleanArt) return gList[0];
+
+    let bestMatch = null;
+    let bestLen = -1;
+    for (const gr of gList) {
+      for (const rawPref of (gr.prefixes || [])) {
+        const pref = String(rawPref || '').trim().toUpperCase();
+        if (!pref) continue;
+        if (cleanArt.startsWith(pref) && pref.length > bestLen) {
+          bestMatch = gr;
+          bestLen = pref.length;
+        }
+      }
+    }
+    return bestMatch || gList[0];
+  }
+
+  function computeQtyForArt(rule, genderRule, artCode) {
+    const base = Math.max(1, Number(genderRule?.baseQty) || 12);
+    if (!rule?.multiplySlashQty) return String(base);
+    const segments = String(artCode || '')
+      .split('/')
+      .map(s => s.trim())
+      .filter(Boolean);
+    const mult = Math.max(1, segments.length);
+    return String(base * mult);
+  }
+
+  function formatCoverRemarkFromRule(genderRule, logoColor, processOverride) {
+    const proc = processOverride || genderRule?.process || 'Screen Print';
+    let tpl = genderRule?.coverRemarkTpl || 'W/ {PROCESS} LOGO: {LOGO_COLOR} as design.\n15mm insert logo space from rear edge';
+    const colorText = String(logoColor || 'BLACK/145-17-00').trim().toUpperCase();
+    tpl = tpl.replace(/\{LOGO_COLOR\}/gi, colorText).replace(/\{PROCESS\}/gi, proc.toUpperCase());
+
+    // Adapt process header smoothly if process was explicitly switched to Sublimation or Digital Print
+    if (/sublimation/i.test(proc) && /^W\/\s*(?:HEAT\s*TRANSFER|SCREEN\s*PRINT|DIGITAL\s*PRINT)/i.test(tpl)) {
+      tpl = tpl.replace(/^W\/\s*(?:HEAT\s*TRANSFER|SCREEN\s*PRINT|DIGITAL\s*PRINT)(\s+LOGO)?/i, 'W/ SUBLIMATION PRINT$1');
+    } else if (/digital\s*print/i.test(proc) && /^W\/\s*(?:HEAT\s*TRANSFER|SCREEN\s*PRINT|SUBLIMATION\s*PRINT)/i.test(tpl)) {
+      tpl = tpl.replace(/^W\/\s*(?:HEAT\s*TRANSFER|SCREEN\s*PRINT|SUBLIMATION\s*PRINT)(\s+LOGO)?/i, 'W/ DIGITAL PRINT$1');
+    } else if (/screen\s*print/i.test(proc) && /^W\/\s*(?:SUBLIMATION\s*PRINT|DIGITAL\s*PRINT)/i.test(tpl)) {
+      tpl = tpl.replace(/^W\/\s*(?:SUBLIMATION\s*PRINT|DIGITAL\s*PRINT)(\s+LOGO)?/i, 'W/ SCREEN PRINT$1');
+    }
+    return tpl;
+  }
+
+  function createItemFromRule(rule, opts = {}) {
+    const art = String(opts.art || '').trim().toUpperCase();
+    const gRule = opts.gender
+      ? (rule.genderRules.find(g => g.gender === opts.gender.toUpperCase()) || matchGenderRuleByArt(rule, art))
+      : matchGenderRuleByArt(rule, art);
+
+    const process = opts.process || gRule?.process || rule.defaultProcess || 'Screen Print';
+    const stage = opts.stage || 'GTM 2';
+    const coverRemark = opts.coverRemark !== undefined
+      ? opts.coverRemark
+      : formatCoverRemarkFromRule(gRule, opts.logoColor || 'BLACK/145-17-00', process);
+
+    const item = {
+      id: 'itm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+      art,
+      coverDesc: opts.coverDesc ?? rule.coverDesc,
+      insertDesc: opts.insertDesc ?? rule.insertDesc,
+      coverColor: opts.coverColor ?? rule.coverColor,
+      insertColor: opts.insertColor ?? rule.insertColor,
+      thickness: opts.thickness ?? (gRule?.thickness || '4mm'),
+      gender: opts.gender ?? (gRule?.gender || 'G'),
+      size: opts.size ?? (gRule?.defaultSize || '4M'),
+      sizeIsCustom: Boolean(opts.sizeIsCustom),
+      qty: opts.qty ?? computeQtyForArt(rule, gRule, art),
+      qtyIsCustom: Boolean(opts.qtyIsCustom),
+      unit: opts.unit || 'PRS',
+      coverSupplier: opts.coverSupplier ?? rule.coverSupplier,
+      insertSupplier: opts.insertSupplier ?? rule.insertSupplier,
+      coverComponent: 'SOCKLINER COVER',
+      insertComponent: 'INSERT',
+      stage,
+      stageIsCustom: false,
+      process,
+      coverRemark,
+      insertRemark: opts.insertRemark ?? (gRule?.insertRemarkTpl || 'WThickness EVA 4mm, W/ Hardness 35+/_3 W/ skived arch'),
+      mergePicWithAbove: Boolean(opts.mergePicWithAbove),
+      picture: opts.picture || null
+    };
+
+    if (!item.mergePicWithAbove && opts.autoSketch) {
+      item.picture = generateSocklinerSketchDataUrl({
+        process: item.process,
+        coverRemark: item.coverRemark,
+        model: rule.name,
+        gender: item.gender
+      });
+    }
+    return item;
+  }
+
+  function buildAuthenticSampleSheets() {
+    const savedRequester = safeGetRawStorage(STORAGE_KEYS.REQUESTER) || 'BRIAN TRI';
+    const r574 = getRuleById('rule_kids_574');
+    const r603 = getRuleById('rule_kids_603');
+
+    // Sheet 1: KIDS 574 (First 6 items = Full Page 1 from user's attached Excel & screenshot!)
+    const s574Items = [
+      createItemFromRule(r574, {
+        art: 'G5743UX',
+        stage: 'GTM 2',
+        coverRemark: 'W/ HEAT TRANSFER LOGO:  "NB"+"new balance" + "574": SIGNAL PINK/152-64-30, SPLASH: VIOLET CRUSH/134-52-27, SPLASH BORDER: BLACK/145-17-00 as design.\n15mm insert logo space from rear edge ',
+        mergePicWithAbove: false,
+        autoSketch: true
+      }),
+      createItemFromRule(r574, {
+        art: 'P5743S9/711',
+        stage: 'GTM 2',
+        coverRemark: 'W/ HEAT TRANSFER LOGO:  "NB"+"new balance" + "574": SIGNAL PINK/152-64-30, SPLASH: VIOLET CRUSH/134-52-27, SPLASH BORDER: BLACK/145-17-00 as design.\n15mm insert logo space from rear edge ',
+        mergePicWithAbove: true
+      }),
+      createItemFromRule(r574, {
+        art: 'I5744A8',
+        stage: 'GTM 2',
+        coverRemark: 'W/ HEAT TRANSFER LOGO: "new-b" + "new balance": VIOLET CRUSH/134-52-27\n12mm insert logo space from rear edge',
+        mergePicWithAbove: false,
+        autoSketch: true
+      }),
+      createItemFromRule(r574, {
+        art: 'G5741SX',
+        stage: 'GTM 2',
+        coverRemark: 'W/ HEAT TRANSFER LOGO:  "NB"+"new balance" + "574": BLACK/145-17-00, SPLASH: BRIGHTON GREY/000-73-00, SPLASH BORDER: BLACK/145-17-00 as design.\n15mm insert logo space from rear edge ',
+        mergePicWithAbove: false,
+        autoSketch: true
+      }),
+      createItemFromRule(r574, {
+        art: 'P574300/3N7',
+        stage: 'GTM 2',
+        coverRemark: 'W/ HEAT TRANSFER LOGO:  "NB"+"new balance" + "574": BLACK/145-17-00, SPLASH: BRIGHTON GREY/000-73-00, SPLASH BORDER: BLACK/145-17-00 as design.\n15mm insert logo space from rear edge ',
+        mergePicWithAbove: true
+      }),
+      createItemFromRule(r574, {
+        art: 'I5745FH',
+        stage: 'GTM 2',
+        coverRemark: 'W/ HEAT TRANSFER LOGO: "new-b" + "new balance": BLACK/145-17-00\n12mm insert logo space from rear edge',
+        mergePicWithAbove: false,
+        autoSketch: true
+      })
+    ];
+
+    // Sheet 2: KIDS 603 (First 6 items from user's KIDS 603 tab — showing Infant 5M & 3mm rules!)
+    const s603Items = [
+      createItemFromRule(r603, {
+        art: 'G6034EQ',
+        stage: 'GTM 2',
+        logoColor: 'RAINSHADOW/127-48-17',
+        mergePicWithAbove: false,
+        autoSketch: true
+      }),
+      createItemFromRule(r603, {
+        art: 'P6032S3',
+        stage: 'GTM 2',
+        logoColor: 'RAINSHADOW/127-48-17',
+        mergePicWithAbove: true
+      }),
+      createItemFromRule(r603, {
+        art: 'I60337I',
+        stage: 'GTM 2',
+        logoColor: 'RAINSHADOW/127-48-17',
+        mergePicWithAbove: true
+      }),
+      createItemFromRule(r603, {
+        art: 'G603857',
+        stage: 'GTM 2',
+        logoColor: 'MICRO GREEN/055-87-30',
+        mergePicWithAbove: false,
+        autoSketch: true
+      }),
+      createItemFromRule(r603, {
+        art: 'P6035GE',
+        stage: 'GTM 2',
+        logoColor: 'MICRO GREEN/055-87-30',
+        mergePicWithAbove: true
+      }),
+      createItemFromRule(r603, {
+        art: 'I6038AB',
+        stage: 'GTM 2',
+        logoColor: 'MICRO GREEN/055-87-30',
+        mergePicWithAbove: true
+      })
+    ];
+
+    return [
+      {
+        id: 'sheet_574',
+        name: 'KIDS 574',
+        modelRuleId: r574.id,
+        showProcessInMidRow: false,
+        header: {
+          companyName: 'PT  PARKLAND WORLD INDONESIA',
+          companyAddr1: 'Jalan Lanud Gorda KM. 68 Desa Julang',
+          companyAddr2: 'Kecamatan Cikande Kabupaten Serang',
+          companyTel: 'Telp. (0254) 402-301~303, Fax (0254) 402 304',
+          date: '2026-10-06',
+          requestBy: savedRequester,
+          model: 'KIDS 574',
+          stage: 'GTM 2',
+          season: 'S1-28',
+          department: 'DEVELOPMENT - NEW BALANCE',
+          xfd: '2026-10-22'
+        },
+        items: s574Items
+      },
+      {
+        id: 'sheet_603',
+        name: 'KIDS 603',
+        modelRuleId: r603.id,
+        showProcessInMidRow: false,
+        header: {
+          companyName: 'PT  PARKLAND WORLD INDONESIA',
+          companyAddr1: 'Jalan Lanud Gorda KM. 68 Desa Julang',
+          companyAddr2: 'Kecamatan Cikande Kabupaten Serang',
+          companyTel: 'Telp. (0254) 402-301~303, Fax (0254) 402 304',
+          date: '2026-10-06',
+          requestBy: savedRequester,
+          model: 'KIDS 603',
+          stage: 'GTM 2',
+          season: 'S1-28',
+          department: 'DEVELOPMENT - NEW BALANCE',
+          xfd: '2026-10-22'
+        },
+        items: s603Items
+      }
+    ];
+  }
+
+  function updateAutoExportFilename() {
+    const inp = document.getElementById('exportFileNameInput');
+    if (!inp || inp.dataset.userEdited === '1') return;
+    const sh = getActiveSheet();
+    const modelsPart = appState.sheets
+      .map(s => (s.name || s.header?.model || '').trim())
+      .filter(Boolean)
+      .join('_')
+      .replace(/\s+/g, '_');
+    const stagePart = (sh?.header?.stage || 'GTM_2').trim().replace(/\s+/g, '_');
+    const seasonPart = (sh?.header?.season || 'S1-28').trim().replace(/\s+/g, '_');
+    inp.value = `SPP_SOCKLINER_${modelsPart || 'ORDER'}_${stagePart}_${seasonPart}.xlsx`;
+  }
+
+  // --------------------------------------------------------------------------
+  // 4. RENDERING: TABS, HEADER CONTROLS & LIVE WYSIWYG EXCEL PAPER
+  // --------------------------------------------------------------------------
+  function processBadgeClass(proc) {
+    const p = String(proc || '').toLowerCase();
+    if (p.includes('sublimation')) return 'badge-process-sublimation';
+    if (p.includes('digital')) return 'badge-process-digital';
+    return 'badge-process-screen';
+  }
+
+  function renderWorkbookTabsAndControls() {
+    const sh = getActiveSheet();
+    if (!sh) return;
+    const rule = getRuleById(sh.modelRuleId);
+
+    // Top stats pill
+    const totalItems = appState.sheets.reduce((acc, s) => acc + (s.items?.length || 0), 0);
+    document.getElementById('workbookStatsPill').textContent =
+      `${appState.sheets.length} Sheet${appState.sheets.length > 1 ? 's' : ''} · ${totalItems} Item${totalItems !== 1 ? 's' : ''}`;
+
+    // Navbar Model Dropdown Menu
+    const navModelSel = document.getElementById('navModelSelect');
+    if (navModelSel) {
+      navModelSel.innerHTML = appState.modelRules.map(r =>
+        `<option value="${escHtml(r.id)}" ${r.id === sh.modelRuleId ? 'selected' : ''}>${escHtml(r.name)}</option>`
+      ).join('') + `<option value="__MANAGE_MODELS__">+ Add / Edit Model Rules...</option>`;
+    }
+
+    // Sheet Tabs Strip
+    const tabsWrap = document.getElementById('sheetTabsContainer');
+    tabsWrap.innerHTML = appState.sheets.map((s, idx) => {
+      const isAct = idx === appState.activeSheetIdx;
+      const closeBtn = appState.sheets.length > 1
+        ? `<span class="sheet-tab-close" data-close-tab="${idx}" title="Remove sheet tab">✕</span>`
+        : '';
+      return `
+        <button type="button" class="sheet-tab-btn ${isAct ? 'active' : ''}" data-select-tab="${idx}">
+          <span>${escHtml(s.name || `SHEET ${idx + 1}`)}</span>
+          <span class="sheet-tab-count">${(s.items || []).length}</span>
+          ${closeBtn}
+        </button>
+      `;
+    }).join('');
+
+    // Document Header Model Dropdown Menu
+    const modelSel = document.getElementById('sheetModelProfileSelect');
+    modelSel.innerHTML = appState.modelRules.map(r =>
+      `<option value="${escHtml(r.id)}" ${r.id === sh.modelRuleId ? 'selected' : ''}>${escHtml(r.name)} (${escHtml(r.projectType)})</option>`
+    ).join('') + `<option value="__MANAGE_MODELS__">+ Add / Edit Model Rules...</option>`;
+
+    // Document Header Default Process Dropdown Menu
+    const hdrProcSel = document.getElementById('headerProcessSelect');
+    if (hdrProcSel) {
+      const curProc = rule.defaultProcess || 'Screen Print';
+      if (!Array.from(hdrProcSel.options).some(o => o.value === curProc)) {
+        const opt = document.createElement('option');
+        opt.value = curProc;
+        opt.textContent = curProc;
+        hdrProcSel.appendChild(opt);
+      }
+      hdrProcSel.value = curProc;
+    }
+
+    // Project Type & Default Process Badges
+    document.getElementById('activeProjectTypeBadge').textContent = `PROJECT: ${rule.projectType || 'KIDS'}`;
+    const procBadge = document.getElementById('activeProcessBadge');
+    procBadge.textContent = (rule.defaultProcess || 'SCREEN PRINT').toUpperCase();
+    procBadge.className = `badge-tag ${processBadgeClass(rule.defaultProcess)}`;
+
+    // Stage Selector (ensure current sheet stage exists in options)
+    if (sh.header.stage && !appState.stages.includes(sh.header.stage)) {
+      appState.stages.push(sh.header.stage);
+    }
+    const stageSel = document.getElementById('headerStageSelect');
+    stageSel.innerHTML = appState.stages.map(st =>
+      `<option value="${escHtml(st)}" ${st === sh.header.stage ? 'selected' : ''}>${escHtml(st)}</option>`
+    ).join('');
+
+    // Header fields
+    document.getElementById('headerSeasonInput').value = sh.header.season || '';
+    document.getElementById('headerDateInput').value = sh.header.date || '';
+    document.getElementById('headerXfdInput').value = sh.header.xfd || '';
+    document.getElementById('headerRequestByInput').value = sh.header.requestBy || '';
+    document.getElementById('headerTabNameInput').value = sh.name || '';
+    document.getElementById('showProcessMidRowToggle').checked = Boolean(sh.showProcessInMidRow);
+
+    // Sheet-level Sockliner Cover & Insert Material Dropdown Menus
+    const itemsList = sh.items || [];
+    const allSameCover = itemsList.length <= 1 || itemsList.every(it =>
+      it.coverDesc.trim() === itemsList[0].coverDesc.trim() &&
+      it.coverSupplier.trim() === itemsList[0].coverSupplier.trim()
+    );
+    const allSameInsert = itemsList.length <= 1 || itemsList.every(it =>
+      it.insertDesc.trim() === itemsList[0].insertDesc.trim() &&
+      it.insertSupplier.trim() === itemsList[0].insertSupplier.trim()
+    );
+
+    const leadItem = itemsList[0];
+    const sheetCoverSel = document.getElementById('sheetCoverSelect');
+    if (sheetCoverSel) {
+      sheetCoverSel.innerHTML = allSameCover
+        ? buildMaterialPresetOptionsHtml(
+            appState.coverPresets,
+            leadItem ? leadItem.coverDesc : rule.coverDesc,
+            leadItem ? leadItem.coverSupplier : rule.coverSupplier,
+            '+ Add New Sockliner Cover & Supplier...'
+          )
+        : `<option value="__MIXED__" selected>Mixed Covers Across Rows (Select to Apply to All)</option>` +
+          buildMaterialPresetOptionsHtml(appState.coverPresets, '__NONE__', '', '+ Add New Sockliner Cover & Supplier...')
+            .replace('<option value="__CURRENT__" selected>Custom: __NONE__</option>', '');
+    }
+
+    const sheetInsertSel = document.getElementById('sheetInsertSelect');
+    if (sheetInsertSel) {
+      sheetInsertSel.innerHTML = allSameInsert
+        ? buildMaterialPresetOptionsHtml(
+            appState.insertPresets,
+            leadItem ? leadItem.insertDesc : rule.insertDesc,
+            leadItem ? leadItem.insertSupplier : rule.insertSupplier,
+            '+ Add New Insert & Supplier...'
+          )
+        : `<option value="__MIXED__" selected>Mixed Inserts Across Rows (Select to Apply to All)</option>` +
+          buildMaterialPresetOptionsHtml(appState.insertPresets, '__NONE__', '', '+ Add New Insert & Supplier...')
+            .replace('<option value="__CURRENT__" selected>Custom: __NONE__</option>', '');
+    }
+
+    // Gender Rule Summary Chips
+    const chipsBox = document.getElementById('activeRuleChipsContainer');
+    chipsBox.innerHTML = `<span style="font-weight:700;color:#475569;font-size:11px;">Gender &amp; Default Size Rules:</span>` +
+      (rule.genderRules || []).map(gr => `
+        <span class="gender-chip" title="Prefixes: ${(gr.prefixes || []).join(', ')}">
+          <strong>${escHtml(gr.gender)}</strong>
+          <span>[${escHtml((gr.prefixes || []).slice(0, 2).join(', '))}]</span>
+          <span>→ Size <strong>${escHtml(gr.defaultSize)}</strong> · ${escHtml(gr.thickness)} · ${escHtml(gr.process)}</span>
+        </span>
+      `).join('');
+
+    updateAutoExportFilename();
+  }
+
+  function getRuleDefaultSizeForGender(rule, genderCode) {
+    const g = (rule?.genderRules || []).find(r => r.gender === String(genderCode || '').toUpperCase());
+    return g?.defaultSize || '';
+  }
+
+  function renderLiveExcelPaper() {
+    const paper = document.getElementById('liveExcelPaper');
+    const sh = getActiveSheet();
+    if (!paper || !sh) return;
+    const rule = getRuleById(sh.modelRuleId);
+    const h = sh.header;
+    const items = sh.items || [];
+
+    // Compute Picture spans across items so rowspan matches Excel Column R merges!
+    const spans = window.computePictureSpans(items);
+    const spanByStartIdx = new Map();
+    const coveredByAbove = new Set();
+    spans.forEach(sp => {
+      spanByStartIdx.set(sp.startIdx, sp);
+      for (let k = sp.startIdx + 1; k <= sp.endIdx; k++) {
+        coveredByAbove.add(k);
+      }
+    });
+
+    // Colgroup matching exact proportions of A..R (1400px total)
+    const colgroupHtml = `
+      <colgroup>
+        <col style="width:36px;" />  <!-- A: NO -->
+        <col style="width:48px;" />  <!-- B: DESC 1 -->
+        <col style="width:14px;" />  <!-- C: DESC 2 -->
+        <col style="width:132px;" /> <!-- D: DESC 3 -->
+        <col style="width:98px;" />  <!-- E: ART# -->
+        <col style="width:124px;" /> <!-- F: COLOR -->
+        <col style="width:64px;" />  <!-- G: THICKNESS -->
+        <col style="width:48px;" />  <!-- H: GENDER -->
+        <col style="width:14px;" />  <!-- I: SIZE 1 -->
+        <col style="width:58px;" />  <!-- J: SIZE 2 -->
+        <col style="width:48px;" />  <!-- K: QTY -->
+        <col style="width:44px;" />  <!-- L: UNIT -->
+        <col style="width:96px;" />  <!-- M: SUPPLIER -->
+        <col style="width:82px;" />  <!-- N: Component -->
+        <col style="width:66px;" />  <!-- O: STAGE -->
+        <col style="width:78px;" />  <!-- P: Remark 1 -->
+        <col style="width:144px;" /> <!-- Q: Remark 2 -->
+        <col style="width:210px;" /> <!-- R: Picture -->
+      </colgroup>
+    `;
+
+    const letters = ['A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R'];
+    const lettersRowHtml = `<tr class="excel-col-letters">${letters.map(l => `<th>${l}</th>`).join('')}</tr>`;
+
+    let tbodiesHtml = '';
+
+    if (!items.length) {
+      tbodiesHtml = `
+        <tbody>
+          <tr>
+            <td colspan="18" style="padding:36px 20px;text-align:center;font-family:var(--font-sans);color:#475569;background:#f8fafc;">
+              <div style="font-size:14px;font-weight:700;color:#0f172a;margin-bottom:4px;">No Sockliner Rows on This Sheet Yet</div>
+              <div style="font-size:12px;margin-bottom:12px;">Enter ART# codes in <strong>Quick Add Articles</strong> above, or click below to insert pre-formatted rows using your <strong>${escHtml(rule.name)}</strong> rules.</div>
+              <button type="button" class="btn btn-export-excel btn-sm" data-action="empty-add-pack">+ Add Full ${escHtml(rule.name)} Gender Pack</button>
+            </td>
+          </tr>
+        </tbody>
+      `;
+    } else {
+      items.forEach((item, idx) => {
+        // Insert A4 Landscape Page Break visual banner every 6 items (matching Excel rowBreak id=29, 47...)
+        if (idx > 0 && idx % 6 === 0) {
+          const pageNo = Math.floor(idx / 6) + 1;
+          tbodiesHtml += `
+            <tbody>
+              <tr class="page-break-row">
+                <td colspan="18">A4 Landscape Page Break — Start of Printed Page ${pageNo} (Header Rows 2–11 Repeat Automatically in Excel)</td>
+              </tr>
+            </tbody>
+          `;
+        }
+
+        const defaultRuleSize = getRuleDefaultSizeForGender(rule, item.gender);
+        const isSizeCustom = Boolean(item.sizeIsCustom) && defaultRuleSize && item.size !== defaultRuleSize;
+        const sizeBadgeHtml = isSizeCustom
+          ? `<span class="size-rule-tag size-rule-custom" data-reset-size="${idx}" title="Custom size override. Click to reset to ${escHtml(defaultRuleSize)} (Model Rule)">Custom ↺ (${escHtml(defaultRuleSize)})</span>`
+          : `<span class="size-rule-tag size-rule-default" title="Matches Model Rule default size for Gender ${escHtml(item.gender)}">Rule Default</span>`;
+
+        // Column R Picture cell (either lead cell with rowspan = spanItems * 3, or omitted if merged with above!)
+        let picCellHtml = '';
+        if (!coveredByAbove.has(idx)) {
+          const sp = spanByStartIdx.get(idx) || { startIdx: idx, endIdx: idx };
+          const spanCount = sp.endIdx - sp.startIdx + 1;
+          const rowSpan = spanCount * 3;
+          const hasImg = Boolean(item.picture);
+          const mergeAboveBtn = idx > 0
+            ? `<button type="button" class="btn btn-subtle btn-xs" data-toggle-merge-pic="${idx}" title="Merge this Picture cell with the item above">Merge ↑</button>`
+            : '';
+          const unmergeBelowBtn = spanCount > 1
+            ? `<button type="button" class="btn btn-danger-soft btn-xs" data-unmerge-group="${idx}" title="Split merged picture group (${spanCount} items)">Split (${spanCount})</button>`
+            : '';
+
+          picCellHtml = `
+            <td rowspan="${rowSpan}" class="${spanCount > 1 ? 'picture-Merged-tall' : ''}">
+              <div class="picture-box" tabindex="0" data-pic-idx="${idx}" title="Click here and press Ctrl+V to paste screenshot, or drag & drop image">
+                ${hasImg ? `
+                  <img src="${escHtml(item.picture)}" alt="Sockliner Artwork ${idx + 1}" class="picture-preview-img" />
+                ` : `
+                  <div style="text-align:center;font-family:var(--font-sans);color:#64748b;font-size:11px;">
+                    <div style="font-weight:700;color:#334155;">Click &amp; Ctrl+V to Paste</div>
+                    <div>or drop sockliner artwork</div>
+                  </div>
+                `}
+                <div class="picture-overlay-tools" style="font-family:var(--font-sans);">
+                  <button type="button" class="btn btn-light btn-xs" data-upload-pic="${idx}">Upload</button>
+                  <button type="button" class="btn btn-light btn-xs" data-sketch-pic="${idx}" title="Generate schematic from Remark colors">Auto Sketch</button>
+                  ${mergeAboveBtn}
+                  ${unmergeBelowBtn}
+                  ${hasImg ? `<button type="button" class="btn btn-danger-soft btn-xs" data-clear-pic="${idx}" title="Remove image">✕</button>` : ''}
+                </div>
+              </div>
+            </td>
+          `;
+        }
+
+        const unmergeThisRowToggle = coveredByAbove.has(idx)
+          ? `<button type="button" class="btn btn-subtle btn-xs" data-toggle-merge-pic="${idx}" title="Unmerge Picture from row above">Unmerge Pic</button>`
+          : '';
+
+        const rowCoverOptionsHtml = buildMaterialPresetOptionsHtml(
+          appState.coverPresets,
+          item.coverDesc,
+          item.coverSupplier,
+          '+ Add New Cover & Supplier...'
+        );
+        const rowInsertOptionsHtml = buildMaterialPresetOptionsHtml(
+          appState.insertPresets,
+          item.insertDesc,
+          item.insertSupplier,
+          '+ Add New Insert & Supplier...'
+        );
+
+        tbodiesHtml += `
+          <tbody class="spp-item-tbody" data-item-idx="${idx}">
+            <!-- ROW 1 OF ITEM: SOCKLINER COVER (60pt) -->
+            <tr>
+              <td rowspan="3">
+                <div class="no-cell-wrap">
+                  <span class="no-num">${idx + 1}</span>
+                  <div class="row-mini-actions" style="font-family:var(--font-sans);">
+                    <button type="button" class="mini-icon-btn" data-move-up="${idx}" ${idx === 0 ? 'disabled' : ''} title="Move Up">↑</button>
+                    <button type="button" class="mini-icon-btn" data-move-down="${idx}" ${idx === items.length - 1 ? 'disabled' : ''} title="Move Down">↓</button>
+                    <button type="button" class="mini-icon-btn" data-dup-row="${idx}" title="Duplicate Item">+</button>
+                    <button type="button" class="mini-icon-btn danger" data-del-row="${idx}" title="Delete Item">✕</button>
+                  </div>
+                </div>
+              </td>
+              <td colspan="3">
+                <div class="desc-cell-stack">
+                  <div class="desc-preset-bar">
+                    <select class="cell-preset-select" data-row-cover-preset="${idx}" aria-label="Select Sockliner Cover for Row ${idx + 1}">
+                      ${rowCoverOptionsHtml}
+                    </select>
+                  </div>
+                  <textarea class="cell-textarea cell-cover-desc" rows="2" data-field="coverDesc" data-idx="${idx}">${escHtml(item.coverDesc)}</textarea>
+                </div>
+              </td>
+              <td rowspan="3">
+                <input type="text" class="cell-edit cell-art" value="${escHtml(item.art)}" data-field="art" data-idx="${idx}" title="ART# — Prefix automatically sets Gender & Default Size" />
+              </td>
+              <td>
+                <input type="text" class="cell-edit cell-center" style="font-size:12.5px;" value="${escHtml(item.coverColor)}" data-field="coverColor" data-idx="${idx}" />
+              </td>
+              <td></td>
+              <td rowspan="3">
+                <input type="text" class="cell-edit cell-lg" value="${escHtml(item.gender)}" data-field="gender" data-idx="${idx}" title="Gender Code (e.g. G, P, I, M, W, U)" />
+              </td>
+              <td colspan="2" rowspan="3">
+                <div class="size-cell-wrap">
+                  <input type="text" list="footwearSizePresets" class="cell-edit cell-lg" style="padding:2px 4px;" value="${escHtml(item.size)}" data-field="size" data-idx="${idx}" title="Sample Size (defaults per Model Rule; editable anytime)" />
+                  ${sizeBadgeHtml}
+                </div>
+              </td>
+              <td rowspan="3">
+                <input type="text" class="cell-edit cell-qty" value="${escHtml(item.qty)}" data-field="qty" data-idx="${idx}" />
+              </td>
+              <td rowspan="3">
+                <input type="text" class="cell-edit cell-center" style="font-size:12.5px;font-weight:700;" value="${escHtml(item.unit)}" data-field="unit" data-idx="${idx}" />
+              </td>
+              <td>
+                <div class="sup-cell-wrap">
+                  <input type="text" id="covSup_${idx}" class="cell-edit cell-center" style="font-size:11.5px;" value="${escHtml(item.coverSupplier)}" data-field="coverSupplier" data-idx="${idx}" />
+                  <button type="button" class="sup-pick-btn" data-pick-sup="coverSupplier" data-idx="${idx}" title="Select Cover Supplier">▾</button>
+                </div>
+              </td>
+              <td style="text-align:center;font-size:11px;padding:4px;">SOCKLINER COVER</td>
+              <td rowspan="3">
+                <input type="text" class="cell-edit cell-center" style="font-size:13px;" value="${escHtml(item.stage)}" data-field="stage" data-idx="${idx}" />
+              </td>
+              <td colspan="2">
+                <textarea class="cell-textarea cell-remark" rows="3" data-field="coverRemark" data-idx="${idx}">${escHtml(item.coverRemark)}</textarea>
+              </td>
+              ${picCellHtml}
+            </tr>
+
+            <!-- ROW 2 OF ITEM: MIDDLE DIVIDER & PROCESS SELECTOR + INSERT COMPONENT MERGE START (24.75pt) -->
+            <tr class="spp-mid-row">
+              <td colspan="3"></td>
+              <td></td>
+              <td></td>
+              <td></td>
+              <td rowspan="2" style="text-align:center;font-size:11px;padding:4px;">INSERT</td>
+              <td colspan="2">
+                <div class="spp-mid-strip" style="font-family:var(--font-sans);">
+                  <div style="display:inline-flex;align-items:center;gap:5px;">
+                    <span style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;">Process:</span>
+                    <select class="field-select" style="width:auto;padding:1px 6px;font-size:10.5px;height:21px;" data-field="process" data-idx="${idx}">
+                      <option value="Screen Print" ${item.process === 'Screen Print' ? 'selected' : ''}>Screen Print</option>
+                      <option value="Sublimation" ${item.process === 'Sublimation' ? 'selected' : ''}>Sublimation</option>
+                      <option value="Digital Print" ${item.process === 'Digital Print' ? 'selected' : ''}>Digital Print</option>
+                      <option value="Heat Transfer" ${item.process === 'Heat Transfer' ? 'selected' : ''}>Heat Transfer</option>
+                    </select>
+                  </div>
+                  ${unmergeThisRowToggle}
+                </div>
+              </td>
+            </tr>
+
+            <!-- ROW 3 OF ITEM: EVA INSERT ROW (60pt) -->
+            <tr>
+              <td colspan="3">
+                <div class="desc-cell-stack">
+                  <div class="desc-preset-bar">
+                    <select class="cell-preset-select" data-row-insert-preset="${idx}" aria-label="Select Insert Material for Row ${idx + 1}">
+                      ${rowInsertOptionsHtml}
+                    </select>
+                  </div>
+                  <textarea class="cell-textarea cell-insert-desc" rows="2" data-field="insertDesc" data-idx="${idx}">${escHtml(item.insertDesc)}</textarea>
+                </div>
+              </td>
+              <td>
+                <textarea class="cell-textarea cell-remark" rows="2" style="min-height:48px;" data-field="insertColor" data-idx="${idx}">${escHtml(item.insertColor)}</textarea>
+              </td>
+              <td>
+                <input type="text" class="cell-edit cell-thick" value="${escHtml(item.thickness)}" data-field="thickness" data-idx="${idx}" />
+              </td>
+              <td>
+                <div class="sup-cell-wrap">
+                  <input type="text" id="insSup_${idx}" class="cell-edit cell-center" style="font-size:11.5px;" value="${escHtml(item.insertSupplier)}" data-field="insertSupplier" data-idx="${idx}" />
+                  <button type="button" class="sup-pick-btn" data-pick-sup="insertSupplier" data-idx="${idx}" title="Select Insert Supplier">▾</button>
+                </div>
+              </td>
+              <td colspan="2">
+                <textarea class="cell-textarea cell-remark" rows="2" style="min-height:48px;" data-field="insertRemark" data-idx="${idx}">${escHtml(item.insertRemark)}</textarea>
+              </td>
+            </tr>
+          </tbody>
+        `;
+      });
+    }
+
+    paper.innerHTML = `
+      <!-- Authentic PWI Header (Rows 2-8) -->
+      <div class="spp-doc-header">
+        <img src="${window.PWI_LOGO_DATA_URL}" alt="Logo PWI" class="spp-pwi-logo" />
+        <div class="spp-company-lines">
+          <div class="spp-company-name">${escHtml(h.companyName)}</div>
+          <div class="spp-company-addr">${escHtml(h.companyAddr1)}</div>
+          <div class="spp-company-addr">${escHtml(h.companyAddr2)}</div>
+          <div class="spp-company-addr">${escHtml(h.companyTel)}</div>
+        </div>
+      </div>
+
+      <div class="spp-meta-grid">
+        <table class="spp-meta-table">
+          <tr>
+            <td class="spp-meta-lbl">DATE</td>
+            <td class="spp-meta-colon">:</td>
+            <td>${escHtml(formatDisplayDate(h.date))}</td>
+          </tr>
+          <tr>
+            <td class="spp-meta-lbl">Request By</td>
+            <td class="spp-meta-colon">:</td>
+            <td>${escHtml(h.requestBy || '—')}</td>
+          </tr>
+          <tr>
+            <td class="spp-meta-lbl">MODEL</td>
+            <td class="spp-meta-colon">:</td>
+            <td>
+              <select class="paper-inline-select" data-paper-header="model" aria-label="Select Model">
+                ${appState.modelRules.map(r => `<option value="${escHtml(r.id)}" ${r.id === sh.modelRuleId ? 'selected' : ''}>${escHtml(r.name)}</option>`).join('')}
+                <option value="__MANAGE_MODELS__">+ Add / Edit Model Rules...</option>
+              </select>
+            </td>
+          </tr>
+        </table>
+
+        <table class="spp-meta-table">
+          <tr>
+            <td class="spp-meta-lbl" style="width:70px;">STAGE</td>
+            <td class="spp-meta-colon">:</td>
+            <td>
+              <select class="paper-inline-select" data-paper-header="stage" aria-label="Select Stage">
+                ${appState.stages.map(st => `<option value="${escHtml(st)}" ${st === h.stage ? 'selected' : ''}>${escHtml(st)}</option>`).join('')}
+              </select>
+            </td>
+          </tr>
+          <tr>
+            <td class="spp-meta-lbl" style="width:70px;">SEASON</td>
+            <td class="spp-meta-colon">:</td>
+            <td>${escHtml(h.season)}</td>
+          </tr>
+          <tr><td colspan="3">&nbsp;</td></tr>
+        </table>
+
+        <div class="spp-dept-box">
+          <div class="spp-dept-title">${escHtml(h.department || 'DEVELOPMENT - NEW BALANCE')}</div>
+          <div class="spp-xfd-line">
+            <span>XFD :</span>
+            <span>${escHtml(formatDisplayDate(h.xfd))}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main SPP Table (Columns A..R) -->
+      <table class="spp-excel-table">
+        ${colgroupHtml}
+        <thead>
+          ${lettersRowHtml}
+          <tr class="spp-th-row">
+            <th>NO</th>
+            <th colspan="3">DESCRIPTION</th>
+            <th>ART#</th>
+            <th>COLOR</th>
+            <th class="th-compact">THICKNESS</th>
+            <th class="th-compact">GENDER</th>
+            <th colspan="2">SIZE</th>
+            <th>QTY</th>
+            <th>UNIT</th>
+            <th>SUPPLIER</th>
+            <th>Component</th>
+            <th>STAGE</th>
+            <th colspan="2">Remark</th>
+            <th>Picture</th>
+          </tr>
+        </thead>
+        ${tbodiesHtml}
+      </table>
+    `;
+  }
+
+  function renderAll() {
+    renderWorkbookTabsAndControls();
+    renderLiveExcelPaper();
+  }
+
+  // --------------------------------------------------------------------------
+  // 5. LIVE INLINE CELL EDITING & AUTOMATIC MODEL RULE FORMATTING
+  // --------------------------------------------------------------------------
+  function applyArtAutoRuleToItem(item, rule, newArtRaw) {
+    const newArt = String(newArtRaw || '').trim().toUpperCase();
+    item.art = newArt;
+    if (!newArt || !rule) return false;
+
+    const gRule = matchGenderRuleByArt(rule, newArt);
+    if (!gRule) return false;
+
+    let structuralUiChanged = false;
+
+    if (item.gender !== gRule.gender) {
+      item.gender = gRule.gender;
+      structuralUiChanged = true;
+    }
+
+    // Default Size as per model rules unless manually customized on this row!
+    if (!item.sizeIsCustom && item.size !== gRule.defaultSize) {
+      item.size = gRule.defaultSize;
+      structuralUiChanged = true;
+    }
+
+    if (item.thickness !== gRule.thickness) {
+      item.thickness = gRule.thickness;
+      structuralUiChanged = true;
+    }
+
+    if (!item.qtyIsCustom) {
+      const autoQty = computeQtyForArt(rule, gRule, newArt);
+      if (item.qty !== autoQty) {
+        item.qty = autoQty;
+        structuralUiChanged = true;
+      }
+    }
+
+    if (gRule.insertRemarkTpl && item.insertRemark !== gRule.insertRemarkTpl) {
+      item.insertRemark = gRule.insertRemarkTpl;
+      structuralUiChanged = true;
+    }
+
+    return structuralUiChanged;
+  }
+
+  document.getElementById('liveExcelPaper').addEventListener('input', (e) => {
+    const el = e.target;
+    const field = el.dataset?.field;
+    if (!field) return;
+    const idx = Number(el.dataset.idx);
+    const sh = getActiveSheet();
+    const item = sh?.items?.[idx];
+    if (!item) return;
+    const rule = getRuleById(sh.modelRuleId);
+
+    if (field === 'art') {
+      item.art = el.value.toUpperCase();
+      const gRule = matchGenderRuleByArt(rule, item.art);
+      if (gRule) {
+        item.gender = gRule.gender;
+        if (!item.sizeIsCustom) item.size = gRule.defaultSize;
+        if (!item.qtyIsCustom) item.qty = computeQtyForArt(rule, gRule, item.art);
+        item.thickness = gRule.thickness;
+        if (gRule.insertRemarkTpl) item.insertRemark = gRule.insertRemarkTpl;
+
+        // Sync sibling inputs in the same tbody without losing cursor focus in ART#!
+        const tbody = el.closest('tbody');
+        if (tbody) {
+          const gInp = tbody.querySelector('[data-field="gender"]');
+          const sInp = tbody.querySelector('[data-field="size"]');
+          const qInp = tbody.querySelector('[data-field="qty"]');
+          const tInp = tbody.querySelector('[data-field="thickness"]');
+          const irInp = tbody.querySelector('[data-field="insertRemark"]');
+          if (gInp) gInp.value = item.gender;
+          if (sInp) sInp.value = item.size;
+          if (qInp) qInp.value = item.qty;
+          if (tInp) tInp.value = item.thickness;
+          if (irInp) irInp.value = item.insertRemark;
+        }
+      }
+      return;
+    }
+
+    if (field === 'size') {
+      const val = el.value.trim().toUpperCase();
+      item.size = val;
+      const defSize = getRuleDefaultSizeForGender(rule, item.gender);
+      item.sizeIsCustom = Boolean(val && defSize && val !== defSize);
+      return;
+    }
+
+    if (field === 'gender') {
+      const val = el.value.trim().toUpperCase();
+      item.gender = val;
+      const gRule = (rule.genderRules || []).find(g => g.gender === val);
+      if (gRule) {
+        if (!item.sizeIsCustom) item.size = gRule.defaultSize;
+        item.thickness = gRule.thickness;
+        if (gRule.insertRemarkTpl) item.insertRemark = gRule.insertRemarkTpl;
+        const tbody = el.closest('tbody');
+        if (tbody) {
+          const sInp = tbody.querySelector('[data-field="size"]');
+          const tInp = tbody.querySelector('[data-field="thickness"]');
+          const irInp = tbody.querySelector('[data-field="insertRemark"]');
+          if (sInp) sInp.value = item.size;
+          if (tInp) tInp.value = item.thickness;
+          if (irInp) irInp.value = item.insertRemark;
+        }
+      }
+      return;
+    }
+
+    if (field === 'qty') {
+      item.qty = el.value;
+      item.qtyIsCustom = true;
+      return;
+    }
+
+    if (field === 'stage') {
+      item.stage = el.value.toUpperCase();
+      item.stageIsCustom = item.stage !== sh.header.stage;
+      return;
+    }
+
+    if (field === 'process') {
+      item.process = el.value;
+      // Adapt Cover Remark process header automatically
+      item.coverRemark = formatCoverRemarkFromRule(
+        { process: item.process, coverRemarkTpl: item.coverRemark },
+        '',
+        item.process
+      );
+      if (/sublimation|digital/i.test(item.process) && !item.coverColor) {
+        item.coverColor = 'NO DYE';
+      }
+      renderLiveExcelPaper();
+      showToast(`Row #${idx + 1} Process set to ${item.process}`, 'info');
+      return;
+    }
+
+    item[field] = el.value;
+  });
+
+  // Refresh size badge cleanly on blur when size or gender changes
+  document.getElementById('liveExcelPaper').addEventListener('change', (e) => {
+    const f = e.target?.dataset?.field;
+    if (f === 'size' || f === 'gender' || f === 'art') {
+      renderLiveExcelPaper();
+    }
+  });
+
+  // Row Actions, Size Reset, Picture Upload/Auto-Sketch/Merge & Supplier Popover inside Live Paper
+  document.getElementById('liveExcelPaper').addEventListener('click', (e) => {
+    const sh = getActiveSheet();
+    if (!sh) return;
+    const rule = getRuleById(sh.modelRuleId);
+
+    const emptyAddBtn = e.target.closest('[data-action="empty-add-pack"]');
+    if (emptyAddBtn) {
+      addFullGenderPackToActiveSheet();
+      return;
+    }
+
+    const resetSizeEl = e.target.closest('[data-reset-size]');
+    if (resetSizeEl) {
+      const idx = Number(resetSizeEl.dataset.resetSize);
+      const item = sh.items[idx];
+      if (item) {
+        item.size = getRuleDefaultSizeForGender(rule, item.gender) || item.size;
+        item.sizeIsCustom = false;
+        renderLiveExcelPaper();
+        showToast(`Reset Row #${idx + 1} size to Model Rule default (${item.size})`, 'success');
+      }
+      return;
+    }
+
+    const moveUp = e.target.closest('[data-move-up]');
+    if (moveUp) {
+      const idx = Number(moveUp.dataset.moveUp);
+      if (idx > 0) {
+        const tmp = sh.items[idx - 1];
+        sh.items[idx - 1] = sh.items[idx];
+        sh.items[idx] = tmp;
+        sh.items[0].mergePicWithAbove = false;
+        renderLiveExcelPaper();
+      }
+      return;
+    }
+
+    const moveDown = e.target.closest('[data-move-down]');
+    if (moveDown) {
+      const idx = Number(moveDown.dataset.moveDown);
+      if (idx < sh.items.length - 1) {
+        const tmp = sh.items[idx + 1];
+        sh.items[idx + 1] = sh.items[idx];
+        sh.items[idx] = tmp;
+        sh.items[0].mergePicWithAbove = false;
+        renderLiveExcelPaper();
+      }
+      return;
+    }
+
+    const dupRow = e.target.closest('[data-dup-row]');
+    if (dupRow) {
+      const idx = Number(dupRow.dataset.dupRow);
+      const clone = deepClone(sh.items[idx]);
+      clone.id = 'itm_' + Date.now() + '_dup';
+      sh.items.splice(idx + 1, 0, clone);
+      renderAll();
+      showToast(`Duplicated Row #${idx + 1}`, 'info');
+      return;
+    }
+
+    const delRow = e.target.closest('[data-del-row]');
+    if (delRow) {
+      const idx = Number(delRow.dataset.delRow);
+      const wasPicOwner = sh.items[idx]?.picture;
+      if (wasPicOwner && sh.items[idx + 1]?.mergePicWithAbove) {
+        sh.items[idx + 1].picture = wasPicOwner;
+        sh.items[idx + 1].mergePicWithAbove = false;
+      }
+      sh.items.splice(idx, 1);
+      if (sh.items[0]) sh.items[0].mergePicWithAbove = false;
+      renderAll();
+      return;
+    }
+
+    const toggleMergePic = e.target.closest('[data-toggle-merge-pic]');
+    if (toggleMergePic) {
+      const idx = Number(toggleMergePic.dataset.toggleMergePic);
+      if (idx > 0 && sh.items[idx]) {
+        sh.items[idx].mergePicWithAbove = !sh.items[idx].mergePicWithAbove;
+        renderLiveExcelPaper();
+      }
+      return;
+    }
+
+    const unmergeGroup = e.target.closest('[data-unmerge-group]');
+    if (unmergeGroup) {
+      const idx = Number(unmergeGroup.dataset.unmergeGroup);
+      for (let k = idx + 1; k < sh.items.length; k++) {
+        if (sh.items[k].mergePicWithAbove) sh.items[k].mergePicWithAbove = false;
+        else break;
+      }
+      renderLiveExcelPaper();
+      return;
+    }
+
+    const uploadPic = e.target.closest('[data-upload-pic]');
+    if (uploadPic) {
+      e.stopPropagation();
+      triggerPictureFileUpload(Number(uploadPic.dataset.uploadPic));
+      return;
+    }
+
+    const sketchPic = e.target.closest('[data-sketch-pic]');
+    if (sketchPic) {
+      e.stopPropagation();
+      const idx = Number(sketchPic.dataset.sketchPic);
+      const item = sh.items[idx];
+      if (item) {
+        item.picture = generateSocklinerSketchDataUrl({
+          process: item.process,
+          coverRemark: item.coverRemark,
+          model: sh.header.model || rule.name,
+          gender: item.gender
+        });
+        renderLiveExcelPaper();
+        showToast(`Generated sockliner schematic for Row #${idx + 1}`, 'success');
+      }
+      return;
+    }
+
+    const clearPic = e.target.closest('[data-clear-pic]');
+    if (clearPic) {
+      e.stopPropagation();
+      const idx = Number(clearPic.dataset.clearPic);
+      if (sh.items[idx]) {
+        sh.items[idx].picture = null;
+        renderLiveExcelPaper();
+      }
+      return;
+    }
+
+    const pickSup = e.target.closest('[data-pick-sup]');
+    if (pickSup) {
+      e.stopPropagation();
+      const field = pickSup.dataset.pickSup;
+      const idx = Number(pickSup.dataset.idx);
+      const inputEl = document.getElementById(field === 'coverSupplier' ? `covSup_${idx}` : `insSup_${idx}`);
+      openSupplierPopover(pickSup, inputEl?.value || '', (chosen) => {
+        if (sh.items[idx]) {
+          sh.items[idx][field] = chosen;
+          if (inputEl) inputEl.value = chosen;
+        }
+      });
+    }
+  });
+
+  // Clipboard Paste (Ctrl+V) & Drag-Drop on Column R Picture Boxes
+  function loadValidatedImageFile(file, cb) {
+    if (!file || !/^image\/(png|jpe?g|webp|gif)$/i.test(file.type || '')) {
+      showToast('Please paste or drop a PNG, JPEG, WEBP, or GIF image.', 'warning');
+      return;
+    }
+    if (file.size > 12 * 1024 * 1024) {
+      showToast('Image exceeds 12 MB limit.', 'warning');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => cb(reader.result);
+    reader.readAsDataURL(file);
+  }
+
+  function triggerPictureFileUpload(idx) {
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = 'image/png,image/jpeg,image/webp,image/gif';
+    inp.onchange = () => {
+      const f = inp.files?.[0];
+      if (!f) return;
+      loadValidatedImageFile(f, (dataUrl) => {
+        const sh = getActiveSheet();
+        if (sh?.items?.[idx]) {
+          sh.items[idx].picture = dataUrl;
+          renderLiveExcelPaper();
+          showToast(`Uploaded picture into Row #${idx + 1}`, 'success');
+        }
+      });
+    };
+    inp.click();
+  }
+
+  document.getElementById('liveExcelPaper').addEventListener('paste', (e) => {
+    const picBox = e.target.closest('[data-pic-idx]');
+    if (!picBox) return;
+    const idx = Number(picBox.dataset.picIdx);
+    const clipItems = e.clipboardData?.items || [];
+    for (const ci of clipItems) {
+      if (ci.type && ci.type.startsWith('image/')) {
+        e.preventDefault();
+        loadValidatedImageFile(ci.getAsFile(), (dataUrl) => {
+          const sh = getActiveSheet();
+          if (sh?.items?.[idx]) {
+            sh.items[idx].picture = dataUrl;
+            renderLiveExcelPaper();
+            showToast(`Pasted picture into Row #${idx + 1}!`, 'success');
+          }
+        });
+        return;
+      }
+    }
+  });
+
+  document.getElementById('liveExcelPaper').addEventListener('dragover', (e) => {
+    const picBox = e.target.closest('[data-pic-idx]');
+    if (!picBox) return;
+    e.preventDefault();
+    picBox.classList.add('drag-active');
+  });
+
+  document.getElementById('liveExcelPaper').addEventListener('dragleave', (e) => {
+    const picBox = e.target.closest('[data-pic-idx]');
+    if (picBox) picBox.classList.remove('drag-active');
+  });
+
+  document.getElementById('liveExcelPaper').addEventListener('drop', (e) => {
+    const picBox = e.target.closest('[data-pic-idx]');
+    if (!picBox) return;
+    e.preventDefault();
+    e.stopPropagation();
+    picBox.classList.remove('drag-active');
+    const idx = Number(picBox.dataset.picIdx);
+    const file = e.dataTransfer?.files?.[0];
+    if (file) {
+      loadValidatedImageFile(file, (dataUrl) => {
+        const sh = getActiveSheet();
+        if (sh?.items?.[idx]) {
+          sh.items[idx].picture = dataUrl;
+          renderLiveExcelPaper();
+          showToast(`Dropped picture into Row #${idx + 1}!`, 'success');
+        }
+      });
+    }
+  });
+
+  // --------------------------------------------------------------------------
+  // 6. DOCUMENT HEADER CONTROLS, STAGE SELECTION & WORKBOOK TABS
+  // --------------------------------------------------------------------------
+  document.getElementById('sheetTabsContainer').addEventListener('click', (e) => {
+    const closeEl = e.target.closest('[data-close-tab]');
+    if (closeEl) {
+      e.stopPropagation();
+      if (appState.sheets.length <= 1) return;
+      const rmIdx = Number(closeEl.dataset.closeTab);
+      const removed = appState.sheets[rmIdx];
+      appState.sheets.splice(rmIdx, 1);
+      if (appState.activeSheetIdx >= appState.sheets.length) {
+        appState.activeSheetIdx = appState.sheets.length - 1;
+      }
+      renderAll();
+      showToast(`Closed worksheet tab "${removed.name}"`, 'info');
+      return;
+    }
+    const selEl = e.target.closest('[data-select-tab]');
+    if (selEl) {
+      appState.activeSheetIdx = Number(selEl.dataset.selectTab);
+      renderAll();
+    }
+  });
+
+  document.getElementById('addSheetTabBtn').addEventListener('click', () => {
+    const curSheet = getActiveSheet();
+    // Pick a different model rule by default if available, otherwise current rule
+    const usedRuleIds = new Set(appState.sheets.map(s => s.modelRuleId));
+    const nextRule = appState.modelRules.find(r => !usedRuleIds.has(r.id)) || getActiveSheetRule();
+
+    const newSheet = {
+      id: 'sheet_' + Date.now(),
+      name: nextRule.sheetTab || nextRule.name,
+      modelRuleId: nextRule.id,
+      showProcessInMidRow: false,
+      header: {
+        companyName: 'PT  PARKLAND WORLD INDONESIA',
+        companyAddr1: 'Jalan Lanud Gorda KM. 68 Desa Julang',
+        companyAddr2: 'Kecamatan Cikande Kabupaten Serang',
+        companyTel: 'Telp. (0254) 402-301~303, Fax (0254) 402 304',
+        date: curSheet?.header?.date || new Date().toISOString().slice(0, 10),
+        requestBy: curSheet?.header?.requestBy || safeGetRawStorage(STORAGE_KEYS.REQUESTER) || 'BRIAN TRI',
+        model: nextRule.name,
+        stage: curSheet?.header?.stage || 'GTM 2',
+        season: curSheet?.header?.season || 'S1-28',
+        department: 'DEVELOPMENT - NEW BALANCE',
+        xfd: curSheet?.header?.xfd || ''
+      },
+      items: []
+    };
+    appState.sheets.push(newSheet);
+    appState.activeSheetIdx = appState.sheets.length - 1;
+    addFullGenderPackToActiveSheet(true);
+    renderAll();
+    showToast(`Added "${newSheet.name}" worksheet tab`, 'success');
+  });
+
+  document.getElementById('duplicateSheetTabBtn').addEventListener('click', () => {
+    const cur = getActiveSheet();
+    if (!cur) return;
+    const copy = deepClone(cur);
+    copy.id = 'sheet_dup_' + Date.now();
+    copy.name = (cur.name + ' COPY').slice(0, 31);
+    appState.sheets.push(copy);
+    appState.activeSheetIdx = appState.sheets.length - 1;
+    renderAll();
+    showToast(`Duplicated "${cur.name}" tab`, 'info');
+  });
+
+  document.getElementById('exportFileNameInput').addEventListener('input', (e) => {
+    e.target.dataset.userEdited = '1';
+  });
+
+  // Unified Model Selection Handler (Navbar dropdown, Document Header dropdown & Live Sheet Header dropdown)
+  function handleModelDropdownChange(selectedVal) {
+    const sh = getActiveSheet();
+    if (!sh) return;
+    if (selectedVal === '__MANAGE_MODELS__') {
+      renderWorkbookTabsAndControls();
+      renderLiveExcelPaper();
+      openModelRulesModal();
+      return;
+    }
+    const rule = getRuleById(selectedVal);
+    sh.modelRuleId = rule.id;
+    sh.header.model = rule.name;
+    sh.name = rule.sheetTab || rule.name;
+    applyModelRuleDefaultsToSheet(sh, rule, false);
+    renderAll();
+    showToast(`Selected Model "${rule.name}" (${rule.projectType} · ${rule.defaultProcess})`, 'success');
+  }
+
+  function handleStageDropdownChange(newStage) {
+    const sh = getActiveSheet();
+    if (!sh) return;
+    const prevStage = sh.header.stage;
+    sh.header.stage = newStage;
+    (sh.items || []).forEach(item => {
+      if (!item.stageIsCustom || item.stage === prevStage) {
+        item.stage = newStage;
+        item.stageIsCustom = false;
+      }
+    });
+    renderAll();
+    showToast(`Stage updated to "${newStage}" across sheet`, 'info');
+  }
+
+  document.getElementById('sheetModelProfileSelect').addEventListener('change', (e) => {
+    handleModelDropdownChange(e.target.value);
+  });
+
+  document.getElementById('navModelSelect').addEventListener('change', (e) => {
+    handleModelDropdownChange(e.target.value);
+  });
+
+  document.getElementById('quickNewModelBtn').addEventListener('click', () => {
+    openModelRulesModal();
+    document.getElementById('newModelRuleBtn').click();
+  });
+
+  document.getElementById('headerProcessSelect').addEventListener('change', (e) => {
+    const sh = getActiveSheet();
+    const rule = getActiveSheetRule();
+    if (!sh || !rule) return;
+    const newProc = e.target.value;
+    rule.defaultProcess = newProc;
+    (rule.genderRules || []).forEach(gr => { gr.process = newProc; });
+    saveStoredJson(STORAGE_KEYS.MODEL_RULES, appState.modelRules);
+    (sh.items || []).forEach(item => {
+      item.process = newProc;
+      item.coverRemark = formatCoverRemarkFromRule(
+        { process: newProc, coverRemarkTpl: item.coverRemark },
+        '',
+        newProc
+      );
+    });
+    renderAll();
+    showToast(`Updated Process to "${newProc}" for ${rule.name}`, 'success');
+  });
+
+  document.getElementById('liveExcelPaper').addEventListener('change', (e) => {
+    const ph = e.target?.dataset?.paperHeader;
+    if (ph === 'model') {
+      handleModelDropdownChange(e.target.value);
+    } else if (ph === 'stage') {
+      handleStageDropdownChange(e.target.value);
+    }
+  });
+
+  function applyModelRuleDefaultsToSheet(sh, rule, forceResetCustomSizes = false) {
+    (sh.items || []).forEach(item => {
+      const gRule = matchGenderRuleByArt(rule, item.art)
+        || (rule.genderRules || []).find(g => g.gender === item.gender)
+        || rule.genderRules?.[0];
+      item.coverDesc = rule.coverDesc;
+      item.coverColor = rule.coverColor;
+      item.coverSupplier = rule.coverSupplier;
+      item.insertDesc = rule.insertDesc;
+      item.insertColor = rule.insertColor;
+      item.insertSupplier = rule.insertSupplier;
+      if (gRule) {
+        if (item.art) item.gender = gRule.gender;
+        if (forceResetCustomSizes || !item.sizeIsCustom) {
+          item.size = gRule.defaultSize;
+          item.sizeIsCustom = false;
+        }
+        item.thickness = gRule.thickness;
+        item.process = gRule.process || rule.defaultProcess;
+        if (gRule.insertRemarkTpl) item.insertRemark = gRule.insertRemarkTpl;
+      }
+    });
+  }
+
+  document.getElementById('reapplyModelRulesBtn').addEventListener('click', () => {
+    const sh = getActiveSheet();
+    const rule = getActiveSheetRule();
+    if (!sh || !rule) return;
+    applyModelRuleDefaultsToSheet(sh, rule, true);
+    renderAll();
+    showToast(`Applied "${rule.name}" rule defaults (materials, suppliers & default sizes) to all rows`, 'success');
+  });
+
+  // Stage selection -> updates Document Header STAGE + propagates to rows + updates filename!
+  document.getElementById('headerStageSelect').addEventListener('change', (e) => {
+    handleStageDropdownChange(e.target.value);
+  });
+
+  document.getElementById('addCustomStageBtn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const pop = document.getElementById('supplierPopover');
+    pop.innerHTML = `
+      <form id="inlineCustomStageForm" style="padding:8px 10px;display:flex;flex-direction:column;gap:6px;">
+        <div style="font-size:11px;font-weight:700;color:#0f172a;">Add Custom Stage</div>
+        <input type="text" id="inlineCustomStageInput" class="field-input" maxlength="30" placeholder="e.g. GTM 3, CS 4" value="GTM 3" required />
+        <button type="submit" class="btn btn-primary-blue btn-xs">Add &amp; Select Stage</button>
+      </form>
+    `;
+    pop.classList.remove('hidden');
+    const rect = e.currentTarget.getBoundingClientRect();
+    pop.style.top = `${rect.bottom + 4}px`;
+    pop.style.left = `${Math.max(8, rect.left - 80)}px`;
+    const inp = document.getElementById('inlineCustomStageInput');
+    inp.focus();
+    inp.select();
+    document.getElementById('inlineCustomStageForm').addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const clean = inp.value.trim().toUpperCase().slice(0, 30);
+      if (!clean) return;
+      if (!appState.stages.includes(clean)) {
+        appState.stages.push(clean);
+        saveStoredJson(STORAGE_KEYS.STAGES, appState.stages);
+      }
+      closeSupplierPopover();
+      handleStageDropdownChange(clean);
+    });
+  });
+
+  // Other Header Inputs
+  const bindHeaderInput = (id, key, afterFn) => {
+    document.getElementById(id).addEventListener('input', (e) => {
+      const sh = getActiveSheet();
+      if (!sh) return;
+      if (key === '__tabName') {
+        sh.name = e.target.value.toUpperCase();
+      } else {
+        sh.header[key] = key === 'date' || key === 'xfd' ? e.target.value : e.target.value.toUpperCase();
+      }
+      if (afterFn) afterFn(e.target.value);
+      renderWorkbookTabsAndControls();
+      renderLiveExcelPaper();
+    });
+  };
+
+  bindHeaderInput('headerSeasonInput', 'season');
+  bindHeaderInput('headerDateInput', 'date');
+  bindHeaderInput('headerXfdInput', 'xfd');
+  bindHeaderInput('headerRequestByInput', 'requestBy', (val) => {
+    try { localStorage.setItem(STORAGE_KEYS.REQUESTER, val.trim().toUpperCase()); } catch (e) {}
+  });
+  bindHeaderInput('headerTabNameInput', '__tabName');
+
+  document.getElementById('showProcessMidRowToggle').addEventListener('change', (e) => {
+    const sh = getActiveSheet();
+    if (sh) sh.showProcessInMidRow = e.target.checked;
+  });
+
+  // --------------------------------------------------------------------------
+  // 7. QUICK BATCH GENERATOR, GENDER PACK ADDER & .XLSX IMPORTER
+  // --------------------------------------------------------------------------
+  function applyPackPictureGrouping(packItems, mode) {
+    if (!packItems.length) return;
+    packItems[0].mergePicWithAbove = false;
+    for (let i = 1; i < packItems.length; i++) {
+      if (mode === 'merge_all') {
+        packItems[i].mergePicWithAbove = true;
+      } else if (mode === 'gp_sep_i') {
+        // Merge P with G above it, keep I (Infant) separate!
+        const prevG = packItems[i - 1].gender;
+        const curG = packItems[i].gender;
+        packItems[i].mergePicWithAbove = (curG !== 'I' && prevG !== 'I');
+      } else {
+        packItems[i].mergePicWithAbove = false;
+      }
+    }
+  }
+
+  function addFullGenderPackToActiveSheet(silent = false) {
+    const sh = getActiveSheet();
+    const rule = getActiveSheetRule();
+    if (!sh || !rule) return;
+
+    const logoColor = document.getElementById('batchLogoColorInput').value.trim() || 'TEAM RED/010-35-35';
+    const procOverride = document.getElementById('batchProcessSelect').value || '';
+    const mergeChoice = document.getElementById('batchMergePicSelect').value;
+    const mode = mergeChoice === 'rule' ? rule.picGroupMode : mergeChoice;
+
+    const modelDigits = (rule.name.match(/\d{3,4}/) || ['574'])[0];
+    const packNum = Math.floor((sh.items.length / Math.max(1, rule.genderRules.length)) + 1);
+
+    const newPack = (rule.genderRules || []).map(gr => {
+      const samplePrefix = (gr.prefixes && gr.prefixes[0]) ? gr.prefixes[0] : `${gr.gender}${modelDigits}`;
+      const artCode = `${samplePrefix}${String(packNum).padStart(2, '0')}A`;
+      return createItemFromRule(rule, {
+        art: artCode,
+        gender: gr.gender,
+        stage: sh.header.stage,
+        logoColor,
+        process: procOverride || gr.process || rule.defaultProcess,
+        autoSketch: false
+      });
+    });
+
+    applyPackPictureGrouping(newPack, mode);
+    // Generate sketch for lead picture owners in the pack
+    newPack.forEach(it => {
+      if (!it.mergePicWithAbove) {
+        it.picture = generateSocklinerSketchDataUrl({
+          process: it.process,
+          coverRemark: it.coverRemark,
+          model: sh.header.model || rule.name,
+          gender: it.gender
+        });
+      }
+    });
+
+    sh.items.push(...newPack);
+    renderAll();
+    if (!silent) {
+      showToast(`Added ${newPack.length}-row Gender Pack (${newPack.map(p => `${p.gender}:${p.size}`).join(', ')})`, 'success');
+    }
+  }
+
+  document.getElementById('addGenderPackBtn').addEventListener('click', () => addFullGenderPackToActiveSheet(false));
+
+  document.getElementById('addSingleRowBtn').addEventListener('click', () => {
+    const sh = getActiveSheet();
+    const rule = getActiveSheetRule();
+    if (!sh || !rule) return;
+    const g0 = rule.genderRules?.[0];
+    const item = createItemFromRule(rule, {
+      art: '',
+      gender: g0?.gender || 'G',
+      stage: sh.header.stage,
+      logoColor: document.getElementById('batchLogoColorInput').value.trim() || 'BLACK/145-17-00',
+      process: document.getElementById('batchProcessSelect').value || g0?.process || rule.defaultProcess,
+      autoSketch: false
+    });
+    sh.items.push(item);
+    renderAll();
+    showToast('Added blank SPP Sockliner row with Model Rule defaults', 'info');
+  });
+
+  document.getElementById('generateBatchRowsBtn').addEventListener('click', () => {
+    const sh = getActiveSheet();
+    const rule = getActiveSheetRule();
+    if (!sh || !rule) return;
+
+    const rawArts = document.getElementById('batchArtInput').value;
+    // Split by commas, semicolons, whitespace, or newlines while keeping slash-joined ART# (like P5743S9/711) intact!
+    const artTokens = rawArts
+      .split(/[,;\n\r\t ]+/)
+      .map(s => s.trim().toUpperCase())
+      .filter(Boolean);
+
+    if (!artTokens.length) {
+      showToast('Enter at least one ART# code (e.g. G5743UX, P5743S9/711, I5744A8) or click "+ Add Full Gender Pack".', 'warning');
+      document.getElementById('batchArtInput').focus();
+      return;
+    }
+
+    const logoColor = document.getElementById('batchLogoColorInput').value.trim() || 'BLACK/145-17-00';
+    const procOverride = document.getElementById('batchProcessSelect').value || '';
+    const mergeChoice = document.getElementById('batchMergePicSelect').value;
+    const mode = mergeChoice === 'rule' ? rule.picGroupMode : mergeChoice;
+
+    const generated = artTokens.map(art => createItemFromRule(rule, {
+      art,
+      stage: sh.header.stage,
+      logoColor,
+      process: procOverride || undefined,
+      autoSketch: false
+    }));
+
+    applyPackPictureGrouping(generated, mode);
+    generated.forEach(it => {
+      if (!it.mergePicWithAbove) {
+        it.picture = generateSocklinerSketchDataUrl({
+          process: it.process,
+          coverRemark: it.coverRemark,
+          model: sh.header.model || rule.name,
+          gender: it.gender
+        });
+      }
+    });
+
+    sh.items.push(...generated);
+    document.getElementById('batchArtInput').value = '';
+    renderAll();
+    showToast(`Generated ${generated.length} formatted SPP row(s) using "${rule.name}" rules!`, 'success');
+  });
+
+  document.getElementById('batchArtInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      document.getElementById('generateBatchRowsBtn').click();
+    }
+  });
+
+  document.getElementById('autoSketchAllBtn').addEventListener('click', () => {
+    const sh = getActiveSheet();
+    const rule = getActiveSheetRule();
+    if (!sh) return;
+    let count = 0;
+    sh.items.forEach(it => {
+      if (!it.mergePicWithAbove && !it.picture) {
+        it.picture = generateSocklinerSketchDataUrl({
+          process: it.process,
+          coverRemark: it.coverRemark,
+          model: sh.header.model || rule.name,
+          gender: it.gender
+        });
+        count++;
+      }
+    });
+    renderLiveExcelPaper();
+    showToast(count ? `Generated ${count} sockliner schematic preview(s)` : 'All Picture cells already have artwork', 'info');
+  });
+
+  // Existing .xlsx Import (File input & Drag-and-Drop)
+  async function handleImportedXlsxFile(file) {
+    if (!file) return;
+    try {
+      const buf = await file.arrayBuffer();
+      const sheets = await window.importSppXlsxBuffer(buf);
+      // Link each imported sheet to best matching Model Rule
+      sheets.forEach(sh => {
+        const match = appState.modelRules.find(r =>
+          r.name.toUpperCase() === (sh.header.model || sh.name).toUpperCase() ||
+          sh.name.toUpperCase().includes(r.name.toUpperCase())
+        ) || appState.modelRules[0];
+        sh.modelRuleId = match.id;
+      });
+      appState.sheets = sheets;
+      appState.activeSheetIdx = 0;
+      const fnInp = document.getElementById('exportFileNameInput');
+      fnInp.value = file.name;
+      fnInp.dataset.userEdited = '1';
+      renderAll();
+      const total = sheets.reduce((s, sh) => s + sh.items.length, 0);
+      showToast(`Imported "${file.name}" (${sheets.length} sheet(s), ${total} items)!`, 'success');
+    } catch (err) {
+      console.error('XLSX import failed:', err);
+      showToast('Could not import .xlsx: ' + err.message, 'error');
+    }
+  }
+
+  document.getElementById('importXlsxFileInput').addEventListener('change', (e) => {
+    const f = e.target.files?.[0];
+    if (f) handleImportedXlsxFile(f);
+    e.target.value = '';
+  });
+
+  const dropStrip = document.getElementById('xlsxDropStrip');
+  dropStrip.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropStrip.classList.add('drag-over');
+  });
+  dropStrip.addEventListener('dragleave', () => dropStrip.classList.remove('drag-over'));
+  dropStrip.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropStrip.classList.remove('drag-over');
+    const f = e.dataTransfer?.files?.[0];
+    if (f && /\.xlsx$/i.test(f.name)) {
+      handleImportedXlsxFile(f);
+    } else {
+      showToast('Please drop a valid .xlsx Excel workbook.', 'warning');
+    }
+  });
+
+  // --------------------------------------------------------------------------
+  // 8. CUSTOMIZED MODEL RULES MODAL (PROJECT TYPE, PROCESS, GENDER PREFIXES, SIZE)
+  // --------------------------------------------------------------------------
+  function openModelRulesModal() {
+    const curRule = getActiveSheetRule();
+    appState.editingRuleId = curRule.id;
+    populateModelRulesModal();
+    document.getElementById('modelRulesModal').classList.remove('hidden');
+  }
+
+  function closeModelRulesModal() {
+    closeSupplierPopover();
+    document.getElementById('modelRulesModal').classList.add('hidden');
+  }
+
+  function syncRuleModalMaterialDropdowns() {
+    const covSel = document.getElementById('ruleCoverPresetSelect');
+    if (covSel) {
+      covSel.innerHTML = buildMaterialPresetOptionsHtml(
+        appState.coverPresets,
+        document.getElementById('ruleCoverDescInput').value,
+        document.getElementById('ruleCoverSupplierInput').value,
+        '+ Add New Cover & Supplier...'
+      );
+    }
+    const insSel = document.getElementById('ruleInsertPresetSelect');
+    if (insSel) {
+      insSel.innerHTML = buildMaterialPresetOptionsHtml(
+        appState.insertPresets,
+        document.getElementById('ruleInsertDescInput').value,
+        document.getElementById('ruleInsertSupplierInput').value,
+        '+ Add New Insert & Supplier...'
+      );
+    }
+  }
+
+  function populateModelRulesModal() {
+    const rule = getRuleById(appState.editingRuleId);
+    appState.editingRuleId = rule.id;
+
+    const sel = document.getElementById('modalProfileSelect');
+    sel.innerHTML = appState.modelRules.map(r =>
+      `<option value="${escHtml(r.id)}" ${r.id === rule.id ? 'selected' : ''}>${escHtml(r.name)} (${escHtml(r.projectType)})</option>`
+    ).join('');
+
+    document.getElementById('ruleModelNameInput').value = rule.name || '';
+    document.getElementById('ruleProjectTypeInput').value = rule.projectType || 'KIDS';
+
+    const procSel = document.getElementById('ruleDefaultProcessSelect');
+    if (!Array.from(procSel.options).some(o => o.value === rule.defaultProcess)) {
+      const opt = document.createElement('option');
+      opt.value = rule.defaultProcess;
+      opt.textContent = rule.defaultProcess;
+      procSel.appendChild(opt);
+    }
+    procSel.value = rule.defaultProcess || 'Screen Print';
+
+    document.getElementById('ruleSheetTabInput').value = rule.sheetTab || rule.name || '';
+    document.getElementById('ruleCoverDescInput').value = rule.coverDesc || '';
+    document.getElementById('ruleCoverColorInput').value = rule.coverColor || 'NO DYE';
+    document.getElementById('ruleCoverSupplierInput').value = rule.coverSupplier || '';
+    document.getElementById('ruleInsertDescInput').value = rule.insertDesc || '';
+    document.getElementById('ruleInsertColorInput').value = rule.insertColor || '';
+    document.getElementById('ruleInsertSupplierInput').value = rule.insertSupplier || '';
+    document.getElementById('rulePicGroupModeSelect').value = rule.picGroupMode || 'gp_sep_i';
+    document.getElementById('ruleMultiplySlashQtyCheckbox').checked = rule.multiplySlashQty !== false;
+
+    syncRuleModalMaterialDropdowns();
+
+    document.getElementById('delModelRuleBtn').disabled = appState.modelRules.length <= 1;
+
+    appState.editingGenderRulesDraft = deepClone(rule.genderRules || []);
+    renderGenderRulesDraftTable();
+  }
+
+  function renderGenderRulesDraftTable() {
+    const tbody = document.getElementById('genderRulesTableBody');
+    tbody.innerHTML = appState.editingGenderRulesDraft.map((gr, idx) => `
+      <tr>
+        <td>
+          <input type="text" class="field-input" style="text-align:center;font-weight:800;" value="${escHtml(gr.gender)}" data-gr-field="gender" data-gr-idx="${idx}" placeholder="G" />
+        </td>
+        <td>
+          <input type="text" class="field-input" style="font-family:var(--font-mono);font-size:11px;" value="${escHtml((gr.prefixes || []).join(', '))}" data-gr-field="prefixes" data-gr-idx="${idx}" placeholder="G574, GS574, G" />
+        </td>
+        <td>
+          <input type="text" list="footwearSizePresets" class="field-input" style="text-align:center;font-weight:700;" value="${escHtml(gr.defaultSize)}" data-gr-field="defaultSize" data-gr-idx="${idx}" placeholder="4M" />
+        </td>
+        <td>
+          <select class="field-select" style="padding:5px 6px;font-size:11.5px;" data-gr-field="process" data-gr-idx="${idx}">
+            <option value="Screen Print" ${gr.process === 'Screen Print' ? 'selected' : ''}>Screen Print</option>
+            <option value="Sublimation" ${gr.process === 'Sublimation' ? 'selected' : ''}>Sublimation</option>
+            <option value="Digital Print" ${gr.process === 'Digital Print' ? 'selected' : ''}>Digital Print</option>
+            <option value="Heat Transfer" ${gr.process === 'Heat Transfer' ? 'selected' : ''}>Heat Transfer</option>
+          </select>
+        </td>
+        <td>
+          <input type="text" class="field-input" style="text-align:center;" value="${escHtml(gr.thickness)}" data-gr-field="thickness" data-gr-idx="${idx}" placeholder="4mm" />
+        </td>
+        <td>
+          <input type="number" min="1" max="9999" class="field-input" style="text-align:center;" value="${escHtml(gr.baseQty)}" data-gr-field="baseQty" data-gr-idx="${idx}" />
+        </td>
+        <td>
+          <textarea class="field-textarea" rows="2" style="font-size:11px;" data-gr-field="coverRemarkTpl" data-gr-idx="${idx}">${escHtml(gr.coverRemarkTpl)}</textarea>
+        </td>
+        <td>
+          <textarea class="field-textarea" rows="2" style="font-size:11px;" data-gr-field="insertRemarkTpl" data-gr-idx="${idx}">${escHtml(gr.insertRemarkTpl)}</textarea>
+        </td>
+        <td style="text-align:center;vertical-align:middle;">
+          <button type="button" class="mini-icon-btn danger" data-remove-gr="${idx}" ${appState.editingGenderRulesDraft.length <= 1 ? 'disabled' : ''} title="Remove Gender Group">✕</button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  document.getElementById('genderRulesTableBody').addEventListener('input', (e) => {
+    const f = e.target?.dataset?.grField;
+    if (!f) return;
+    const idx = Number(e.target.dataset.grIdx);
+    const gr = appState.editingGenderRulesDraft[idx];
+    if (!gr) return;
+
+    if (f === 'prefixes') {
+      gr.prefixes = e.target.value.split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
+    } else if (f === 'gender' || f === 'defaultSize') {
+      gr[f] = e.target.value.trim().toUpperCase();
+    } else if (f === 'baseQty') {
+      gr.baseQty = Math.max(1, Number(e.target.value) || 12);
+    } else {
+      gr[f] = e.target.value;
+    }
+  });
+
+  document.getElementById('genderRulesTableBody').addEventListener('click', (e) => {
+    const rm = e.target.closest('[data-remove-gr]');
+    if (!rm) return;
+    if (appState.editingGenderRulesDraft.length <= 1) return;
+    appState.editingGenderRulesDraft.splice(Number(rm.dataset.removeGr), 1);
+    renderGenderRulesDraftTable();
+  });
+
+  document.getElementById('addGenderRuleRowBtn').addEventListener('click', () => {
+    const defProc = document.getElementById('ruleDefaultProcessSelect').value || 'Screen Print';
+    appState.editingGenderRulesDraft.push({
+      gender: 'U',
+      prefixes: ['U'],
+      defaultSize: '9M',
+      process: defProc,
+      thickness: '4mm',
+      baseQty: 12,
+      coverRemarkTpl: `W/ ${defProc.toUpperCase()} LOGO: {LOGO_COLOR} as design.\n15mm insert logo space from rear edge`,
+      insertRemarkTpl: 'WThickness EVA 4mm, W/ Hardness 35+/_3 W/ skived arch'
+    });
+    renderGenderRulesDraftTable();
+  });
+
+  document.getElementById('modalProfileSelect').addEventListener('change', (e) => {
+    appState.editingRuleId = e.target.value;
+    populateModelRulesModal();
+  });
+
+  document.getElementById('newModelRuleBtn').addEventListener('click', () => {
+    const id = 'rule_custom_' + Date.now();
+    const fresh = {
+      id,
+      name: 'NEW MODEL',
+      projectType: 'KIDS',
+      defaultProcess: 'Screen Print',
+      sheetTab: 'NEW MODEL',
+      coverDesc: 'LJ-B1-1-VEPM5 NO DYE, 44.0IN',
+      coverColor: 'NO DYE',
+      coverSupplier: 'LONG JOHN (IDN)',
+      insertDesc: 'ReInsert DCEVA35C(40% recycle), Die Cut',
+      insertColor: '17-4402 TCX PANTONE  NEUTRAL GREY',
+      insertSupplier: 'CBMJ',
+      picGroupMode: 'gp_sep_i',
+      multiplySlashQty: true,
+      genderRules: [
+        {
+          gender: 'G',
+          prefixes: ['G'],
+          defaultSize: '4M',
+          process: 'Screen Print',
+          thickness: '4mm',
+          baseQty: 12,
+          coverRemarkTpl: 'W/ SCREEN PRINT LOGO: {LOGO_COLOR} as design.\n15mm insert logo space from rear edge',
+          insertRemarkTpl: 'WThickness EVA 4mm, W/ Hardness 35+/_3 W/ skived arch'
+        },
+        {
+          gender: 'P',
+          prefixes: ['P'],
+          defaultSize: '13M',
+          process: 'Screen Print',
+          thickness: '4mm',
+          baseQty: 12,
+          coverRemarkTpl: 'W/ SCREEN PRINT LOGO: {LOGO_COLOR} as design.\n15mm insert logo space from rear edge',
+          insertRemarkTpl: 'WThickness EVA 4mm, W/ Hardness 35+/_3 W/ skived arch'
+        },
+        {
+          gender: 'I',
+          prefixes: ['I'],
+          defaultSize: '5W',
+          process: 'Screen Print',
+          thickness: '4mm',
+          baseQty: 12,
+          coverRemarkTpl: 'W/ SCREEN PRINT LOGO "new-b": {LOGO_COLOR}\n12mm insert logo space from rear edge',
+          insertRemarkTpl: 'WThickness EVA 4mm, W/ Hardness 35+/_3, Without skived arch'
+        }
+      ]
+    };
+    appState.modelRules.push(fresh);
+    saveStoredJson(STORAGE_KEYS.MODEL_RULES, appState.modelRules);
+    appState.editingRuleId = id;
+    populateModelRulesModal();
+    showToast('Created new Model Rule — customize and click Save & Apply.', 'info');
+  });
+
+  document.getElementById('dupModelRuleBtn').addEventListener('click', () => {
+    const cur = getRuleById(appState.editingRuleId);
+    const copy = deepClone(cur);
+    copy.id = 'rule_dup_' + Date.now();
+    copy.name = `${cur.name} COPY`;
+    copy.sheetTab = copy.name.slice(0, 31);
+    appState.modelRules.push(copy);
+    saveStoredJson(STORAGE_KEYS.MODEL_RULES, appState.modelRules);
+    appState.editingRuleId = copy.id;
+    populateModelRulesModal();
+    showToast(`Duplicated "${cur.name}"`, 'info');
+  });
+
+  document.getElementById('delModelRuleBtn').addEventListener('click', () => {
+    if (appState.modelRules.length <= 1) return;
+    const idx = appState.modelRules.findIndex(r => r.id === appState.editingRuleId);
+    if (idx === -1) return;
+    const removed = appState.modelRules[idx];
+    appState.modelRules.splice(idx, 1);
+    saveStoredJson(STORAGE_KEYS.MODEL_RULES, appState.modelRules);
+    appState.sheets.forEach(sh => {
+      if (sh.modelRuleId === removed.id) sh.modelRuleId = appState.modelRules[0].id;
+    });
+    appState.editingRuleId = appState.modelRules[0].id;
+    populateModelRulesModal();
+    renderAll();
+    showToast(`Deleted Model Rule "${removed.name}"`, 'info');
+  });
+
+  document.getElementById('saveModelRulesBtn').addEventListener('click', () => {
+    const rule = getRuleById(appState.editingRuleId);
+    if (!rule) return;
+
+    rule.name = document.getElementById('ruleModelNameInput').value.trim().toUpperCase() || 'CUSTOM MODEL';
+    rule.projectType = document.getElementById('ruleProjectTypeInput').value.trim().toUpperCase() || 'KIDS';
+    rule.defaultProcess = document.getElementById('ruleDefaultProcessSelect').value || 'Screen Print';
+    rule.sheetTab = document.getElementById('ruleSheetTabInput').value.trim().toUpperCase() || rule.name.slice(0, 31);
+    rule.coverDesc = document.getElementById('ruleCoverDescInput').value;
+    rule.coverColor = document.getElementById('ruleCoverColorInput').value || 'NO DYE';
+    rule.coverSupplier = ensureSupplierRegistered(document.getElementById('ruleCoverSupplierInput').value) || 'LONG JOHN (IDN)';
+    rule.insertDesc = document.getElementById('ruleInsertDescInput').value;
+    rule.insertColor = document.getElementById('ruleInsertColorInput').value;
+    rule.insertSupplier = ensureSupplierRegistered(document.getElementById('ruleInsertSupplierInput').value) || 'CBMJ';
+    rule.picGroupMode = document.getElementById('rulePicGroupModeSelect').value;
+    rule.multiplySlashQty = document.getElementById('ruleMultiplySlashQtyCheckbox').checked;
+    rule.genderRules = appState.editingGenderRulesDraft.map(gr => ({
+      gender: gr.gender || 'G',
+      prefixes: (gr.prefixes && gr.prefixes.length) ? gr.prefixes : [gr.gender || 'G'],
+      defaultSize: gr.defaultSize || '4M',
+      process: gr.process || rule.defaultProcess,
+      thickness: gr.thickness || '4mm',
+      baseQty: Math.max(1, Number(gr.baseQty) || 12),
+      coverRemarkTpl: gr.coverRemarkTpl || '',
+      insertRemarkTpl: gr.insertRemarkTpl || ''
+    }));
+
+    // Auto-register into Cover/Insert preset dropdowns if new description was entered in rule
+    if (rule.coverDesc.trim() && !findMatchingPreset(appState.coverPresets, rule.coverDesc, rule.coverSupplier)) {
+      appState.coverPresets.push({
+        id: 'cov_rule_' + Date.now(),
+        description: rule.coverDesc,
+        color: rule.coverColor,
+        supplier: rule.coverSupplier,
+        isBuiltIn: false
+      });
+      saveStoredJson(STORAGE_KEYS.COVER_PRESETS, appState.coverPresets);
+    }
+    if (rule.insertDesc.trim() && !findMatchingPreset(appState.insertPresets, rule.insertDesc, rule.insertSupplier)) {
+      appState.insertPresets.push({
+        id: 'ins_rule_' + Date.now(),
+        description: rule.insertDesc,
+        color: rule.insertColor,
+        supplier: rule.insertSupplier,
+        isBuiltIn: false
+      });
+      saveStoredJson(STORAGE_KEYS.INSERT_PRESETS, appState.insertPresets);
+    }
+
+    saveStoredJson(STORAGE_KEYS.MODEL_RULES, appState.modelRules);
+
+    const sh = getActiveSheet();
+    if (sh) {
+      sh.modelRuleId = rule.id;
+      sh.header.model = rule.name;
+      sh.name = rule.sheetTab;
+      applyModelRuleDefaultsToSheet(sh, rule, false);
+    }
+
+    closeModelRulesModal();
+    renderAll();
+    showToast(`Saved & activated Model Rule "${rule.name}" (${rule.projectType} · ${rule.defaultProcess})`, 'success');
+  });
+
+  document.getElementById('resetDefaultRulesBtn').addEventListener('click', () => {
+    appState.modelRules = deepClone(DEFAULT_MODEL_RULES);
+    saveStoredJson(STORAGE_KEYS.MODEL_RULES, appState.modelRules);
+    appState.editingRuleId = appState.modelRules[0].id;
+    appState.sheets.forEach(sh => {
+      if (!appState.modelRules.some(r => r.id === sh.modelRuleId)) {
+        sh.modelRuleId = appState.modelRules[0].id;
+      }
+    });
+    populateModelRulesModal();
+    renderAll();
+    showToast('Restored default Model Rules (KIDS 574, KIDS 603, KIDS 9060, ADULT 9060, 204L SMU)', 'success');
+  });
+
+  document.getElementById('exportRulesJsonBtn').addEventListener('click', () => {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      app: 'PWI_SPP_Sockliner_Maker',
+      suppliers: appState.suppliers,
+      coverPresets: appState.coverPresets,
+      insertPresets: appState.insertPresets,
+      stages: appState.stages,
+      modelRules: appState.modelRules
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'Parkland_SPP_Sockliner_Model_Rules.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Exported Model Rules, Covers, Inserts & Suppliers (.json)', 'success');
+  });
+
+  document.getElementById('importRulesJsonInput').addEventListener('change', (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result);
+        const rawList = Array.isArray(parsed) ? parsed : parsed?.modelRules;
+        if (!Array.isArray(rawList) || !rawList.length) throw new Error('No modelRules array found');
+        appState.modelRules = sanitizeModelRules(rawList);
+        saveStoredJson(STORAGE_KEYS.MODEL_RULES, appState.modelRules);
+        if (Array.isArray(parsed?.suppliers)) {
+          appState.suppliers = Array.from(new Set([...DEFAULT_SUPPLIERS, ...parsed.suppliers.map(s => String(s).trim().toUpperCase()).filter(Boolean)]));
+          saveStoredJson(STORAGE_KEYS.SUPPLIERS, appState.suppliers);
+        }
+        if (Array.isArray(parsed?.coverPresets)) {
+          appState.coverPresets = sanitizeMaterialPresets(parsed.coverPresets, DEFAULT_COVER_PRESETS);
+          saveStoredJson(STORAGE_KEYS.COVER_PRESETS, appState.coverPresets);
+        }
+        if (Array.isArray(parsed?.insertPresets)) {
+          appState.insertPresets = sanitizeMaterialPresets(parsed.insertPresets, DEFAULT_INSERT_PRESETS);
+          saveStoredJson(STORAGE_KEYS.INSERT_PRESETS, appState.insertPresets);
+        }
+        appState.editingRuleId = appState.modelRules[0].id;
+        populateModelRulesModal();
+        renderAll();
+        showToast(`Imported ${appState.modelRules.length} Model Rule profile(s)!`, 'success');
+      } catch (err) {
+        showToast('Invalid JSON rules file: ' + err.message, 'error');
+      }
+    };
+    reader.readAsText(f);
+    e.target.value = '';
+  });
+
+  document.getElementById('openModelRulesBtn').addEventListener('click', openModelRulesModal);
+  document.getElementById('editRulesInlineBtn').addEventListener('click', openModelRulesModal);
+  document.getElementById('closeModelRulesModalBtn').addEventListener('click', closeModelRulesModal);
+  document.getElementById('cancelModelRulesBtn').addEventListener('click', closeModelRulesModal);
+
+  document.getElementById('pickRuleCoverSupBtn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const inp = document.getElementById('ruleCoverSupplierInput');
+    openSupplierPopover(e.currentTarget, inp.value, (val) => {
+      inp.value = val;
+      syncRuleModalMaterialDropdowns();
+    });
+  });
+  document.getElementById('pickRuleInsertSupBtn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const inp = document.getElementById('ruleInsertSupplierInput');
+    openSupplierPopover(e.currentTarget, inp.value, (val) => {
+      inp.value = val;
+      syncRuleModalMaterialDropdowns();
+    });
+  });
+
+  document.getElementById('ruleCoverPresetSelect').addEventListener('change', (e) => {
+    const val = e.target.value;
+    if (val === '__ADD_NEW__') {
+      syncRuleModalMaterialDropdowns();
+      openCatalogModal('covers', { scope: 'ruleModal', kind: 'cover' });
+      return;
+    }
+    const p = appState.coverPresets.find(c => c.id === val);
+    if (p) {
+      document.getElementById('ruleCoverDescInput').value = p.description;
+      document.getElementById('ruleCoverColorInput').value = p.color;
+      document.getElementById('ruleCoverSupplierInput').value = p.supplier;
+      syncRuleModalMaterialDropdowns();
+    }
+  });
+
+  document.getElementById('ruleInsertPresetSelect').addEventListener('change', (e) => {
+    const val = e.target.value;
+    if (val === '__ADD_NEW__') {
+      syncRuleModalMaterialDropdowns();
+      openCatalogModal('inserts', { scope: 'ruleModal', kind: 'insert' });
+      return;
+    }
+    const p = appState.insertPresets.find(c => c.id === val);
+    if (p) {
+      document.getElementById('ruleInsertDescInput').value = p.description;
+      document.getElementById('ruleInsertColorInput').value = p.color;
+      document.getElementById('ruleInsertSupplierInput').value = p.supplier;
+      syncRuleModalMaterialDropdowns();
+    }
+  });
+
+  document.getElementById('ruleAddCoverPresetBtn').addEventListener('click', () => {
+    openCatalogModal('covers', { scope: 'ruleModal', kind: 'cover' });
+  });
+  document.getElementById('ruleAddInsertPresetBtn').addEventListener('click', () => {
+    openCatalogModal('inserts', { scope: 'ruleModal', kind: 'insert' });
+  });
+
+  ['ruleCoverDescInput', 'ruleCoverSupplierInput', 'ruleInsertDescInput', 'ruleInsertSupplierInput'].forEach(id => {
+    document.getElementById(id).addEventListener('input', syncRuleModalMaterialDropdowns);
+  });
+
+  // --------------------------------------------------------------------------
+  // 9. SOCKLINER COVERS, INSERTS & SUPPLIERS CATALOG + DROPDOWN HANDLERS
+  // --------------------------------------------------------------------------
+  function applyCoverPresetToSheet(preset) {
+    const sh = getActiveSheet();
+    const rule = getActiveSheetRule();
+    if (!sh || !preset) return;
+    if (rule) {
+      rule.coverDesc = preset.description;
+      rule.coverColor = preset.color;
+      rule.coverSupplier = preset.supplier;
+      saveStoredJson(STORAGE_KEYS.MODEL_RULES, appState.modelRules);
+    }
+    (sh.items || []).forEach(it => {
+      it.coverDesc = preset.description;
+      it.coverColor = preset.color;
+      it.coverSupplier = preset.supplier;
+    });
+    renderAll();
+    showToast(`Selected Sockliner Cover "${preset.description.trim()}" (${preset.supplier})`, 'success');
+  }
+
+  function applyInsertPresetToSheet(preset) {
+    const sh = getActiveSheet();
+    const rule = getActiveSheetRule();
+    if (!sh || !preset) return;
+    if (rule) {
+      rule.insertDesc = preset.description;
+      rule.insertColor = preset.color;
+      rule.insertSupplier = preset.supplier;
+      saveStoredJson(STORAGE_KEYS.MODEL_RULES, appState.modelRules);
+    }
+    (sh.items || []).forEach(it => {
+      it.insertDesc = preset.description;
+      it.insertColor = preset.color;
+      it.insertSupplier = preset.supplier;
+    });
+    renderAll();
+    showToast(`Selected Insert "${preset.description.trim()}" (${preset.supplier})`, 'success');
+  }
+
+  // Document Header Sheet-Wide Cover & Insert Dropdown Menus
+  document.getElementById('sheetCoverSelect').addEventListener('change', (e) => {
+    const val = e.target.value;
+    if (val === '__ADD_NEW__') {
+      renderWorkbookTabsAndControls();
+      openCatalogModal('covers', { scope: 'sheet', kind: 'cover' });
+      return;
+    }
+    const preset = appState.coverPresets.find(p => p.id === val);
+    if (preset) applyCoverPresetToSheet(preset);
+  });
+
+  document.getElementById('sheetInsertSelect').addEventListener('change', (e) => {
+    const val = e.target.value;
+    if (val === '__ADD_NEW__') {
+      renderWorkbookTabsAndControls();
+      openCatalogModal('inserts', { scope: 'sheet', kind: 'insert' });
+      return;
+    }
+    const preset = appState.insertPresets.find(p => p.id === val);
+    if (preset) applyInsertPresetToSheet(preset);
+  });
+
+  document.getElementById('quickAddCoverBtn').addEventListener('click', () => {
+    openCatalogModal('covers', { scope: 'sheet', kind: 'cover' });
+  });
+
+  document.getElementById('quickAddInsertBtn').addEventListener('click', () => {
+    openCatalogModal('inserts', { scope: 'sheet', kind: 'insert' });
+  });
+
+  // Per-Row Cover & Insert Dropdown Menus inside Live Excel Paper
+  document.getElementById('liveExcelPaper').addEventListener('change', (e) => {
+    const sh = getActiveSheet();
+    if (!sh) return;
+
+    if (e.target?.dataset?.rowCoverPreset !== undefined) {
+      const idx = Number(e.target.dataset.rowCoverPreset);
+      const val = e.target.value;
+      if (val === '__ADD_NEW__') {
+        renderLiveExcelPaper();
+        openCatalogModal('covers', { scope: 'row', rowIdx: idx, kind: 'cover' });
+        return;
+      }
+      const preset = appState.coverPresets.find(p => p.id === val);
+      if (preset && sh.items[idx]) {
+        sh.items[idx].coverDesc = preset.description;
+        sh.items[idx].coverColor = preset.color;
+        sh.items[idx].coverSupplier = preset.supplier;
+        renderAll();
+        showToast(`Row #${idx + 1} Cover set to "${preset.description.trim()}" (${preset.supplier})`, 'success');
+      }
+      return;
+    }
+
+    if (e.target?.dataset?.rowInsertPreset !== undefined) {
+      const idx = Number(e.target.dataset.rowInsertPreset);
+      const val = e.target.value;
+      if (val === '__ADD_NEW__') {
+        renderLiveExcelPaper();
+        openCatalogModal('inserts', { scope: 'row', rowIdx: idx, kind: 'insert' });
+        return;
+      }
+      const preset = appState.insertPresets.find(p => p.id === val);
+      if (preset && sh.items[idx]) {
+        sh.items[idx].insertDesc = preset.description;
+        sh.items[idx].insertColor = preset.color;
+        sh.items[idx].insertSupplier = preset.supplier;
+        renderAll();
+        showToast(`Row #${idx + 1} Insert set to "${preset.description.trim()}" (${preset.supplier})`, 'success');
+      }
+    }
+  });
+
+  // Supplier Popover
+  function openSupplierPopover(anchorEl, currentValue, onPick) {
+    const pop = document.getElementById('supplierPopover');
+    const curUpper = String(currentValue || '').trim().toUpperCase();
+    pop.innerHTML = '';
+
+    const listBox = document.createElement('div');
+    listBox.style.maxHeight = '195px';
+    listBox.style.overflowY = 'auto';
+
+    appState.suppliers.forEach(sup => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'popover-item';
+      btn.innerHTML = `<span>${escHtml(sup)}</span>${sup === curUpper ? '<span style="color:#0172ae;">✓</span>' : ''}`;
+      btn.addEventListener('click', () => {
+        onPick(sup);
+        closeSupplierPopover();
+      });
+      listBox.appendChild(btn);
+    });
+
+    const footer = document.createElement('div');
+    footer.style.borderTop = '1px solid #e2e8f0';
+    footer.style.marginTop = '4px';
+    footer.style.paddingTop = '4px';
+    const manageBtn = document.createElement('button');
+    manageBtn.type = 'button';
+    manageBtn.className = 'popover-item';
+    manageBtn.style.color = '#0172ae';
+    manageBtn.textContent = '+ Manage Covers, Inserts & Suppliers...';
+    manageBtn.addEventListener('click', () => {
+      closeSupplierPopover();
+      openCatalogModal('suppliers', null);
+    });
+    footer.appendChild(manageBtn);
+
+    pop.appendChild(listBox);
+    pop.appendChild(footer);
+    pop.classList.remove('hidden');
+
+    const rect = anchorEl.getBoundingClientRect();
+    const popH = pop.offsetHeight || 180;
+    const top = (window.innerHeight - rect.bottom < popH + 12)
+      ? Math.max(8, rect.top - popH - 4)
+      : rect.bottom + 4;
+    const left = Math.min(window.innerWidth - 220, Math.max(8, rect.left - 120));
+    pop.style.top = `${top}px`;
+    pop.style.left = `${left}px`;
+  }
+
+  function closeSupplierPopover() {
+    document.getElementById('supplierPopover').classList.add('hidden');
+  }
+
+  document.addEventListener('click', (e) => {
+    const pop = document.getElementById('supplierPopover');
+    if (!pop.classList.contains('hidden') && !pop.contains(e.target)) {
+      closeSupplierPopover();
+    }
+  });
+
+  // 3-Tab Catalog Modal (Covers / Inserts / Suppliers)
+  function setCatalogModalTab(tabName) {
+    appState.activeCatalogTab = tabName;
+    document.querySelectorAll('[data-cat-tab]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.catTab === tabName);
+    });
+    document.getElementById('catPanelCovers').classList.toggle('hidden', tabName !== 'covers');
+    document.getElementById('catPanelInserts').classList.toggle('hidden', tabName !== 'inserts');
+    document.getElementById('catPanelSuppliers').classList.toggle('hidden', tabName !== 'suppliers');
+  }
+
+  function openCatalogModal(tabName = 'covers', pendingTarget = null) {
+    appState.pendingCatalogTarget = pendingTarget;
+    setCatalogModalTab(tabName);
+    renderCatalogModalLists();
+    document.getElementById('supplierModal').classList.remove('hidden');
+    if (tabName === 'covers') {
+      setTimeout(() => document.getElementById('newCoverDescInput')?.focus(), 40);
+    } else if (tabName === 'inserts') {
+      setTimeout(() => document.getElementById('newInsertDescInput')?.focus(), 40);
+    } else {
+      setTimeout(() => document.getElementById('newSupplierNameInput')?.focus(), 40);
+    }
+  }
+
+  function closeSupplierModal() {
+    appState.pendingCatalogTarget = null;
+    document.getElementById('supplierModal').classList.add('hidden');
+  }
+
+  document.querySelectorAll('[data-cat-tab]').forEach(btn => {
+    btn.addEventListener('click', () => setCatalogModalTab(btn.dataset.catTab));
+  });
+
+  function renderCatalogModalLists() {
+    // Datalist for Supplier auto-complete inside Add Cover / Add Insert forms
+    const dl = document.getElementById('supplierPresetsDatalist');
+    if (dl) {
+      dl.innerHTML = appState.suppliers.map(s => `<option value="${escHtml(s)}"></option>`).join('');
+    }
+
+    // 1) Sockliner Covers List
+    const covBox = document.getElementById('coverPresetsListBox');
+    covBox.innerHTML = appState.coverPresets.map((p, i) => `
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-bottom:1px solid #f1f5f9;font-size:12px;">
+        <div style="min-width:0;flex:1;">
+          <div style="font-weight:700;color:#0f172a;">${escHtml(p.description)}</div>
+          <div style="font-size:11px;color:#64748b;margin-top:2px;">
+            Supplier: <strong style="color:#0172ae;">${escHtml(p.supplier)}</strong> · Default Color: <strong>${escHtml(p.color || 'NO DYE')}</strong>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button type="button" class="btn btn-light btn-xs" data-use-cover="${i}">Use on Sheet</button>
+          ${p.isBuiltIn
+            ? '<span style="font-size:10.5px;color:#94a3b8;font-weight:600;padding:0 4px;">Built-in</span>'
+            : `<button type="button" class="btn btn-danger-soft btn-xs" data-del-cover="${i}">Remove</button>`}
+        </div>
+      </div>
+    `).join('');
+
+    // 2) Inserts List
+    const insBox = document.getElementById('insertPresetsListBox');
+    insBox.innerHTML = appState.insertPresets.map((p, i) => `
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-bottom:1px solid #f1f5f9;font-size:12px;">
+        <div style="min-width:0;flex:1;">
+          <div style="font-weight:700;color:#0f172a;">${escHtml(p.description)}</div>
+          <div style="font-size:11px;color:#64748b;margin-top:2px;">
+            Supplier: <strong style="color:#0172ae;">${escHtml(p.supplier)}</strong> · Default Color: <strong>${escHtml(p.color)}</strong>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button type="button" class="btn btn-light btn-xs" data-use-insert="${i}">Use on Sheet</button>
+          ${p.isBuiltIn
+            ? '<span style="font-size:10.5px;color:#94a3b8;font-weight:600;padding:0 4px;">Built-in</span>'
+            : `<button type="button" class="btn btn-danger-soft btn-xs" data-del-insert="${i}">Remove</button>`}
+        </div>
+      </div>
+    `).join('');
+
+    // 3) Suppliers List
+    const supBox = document.getElementById('supplierListBox');
+    supBox.innerHTML = appState.suppliers.map((sup, i) => {
+      const isBuiltIn = DEFAULT_SUPPLIERS.includes(sup);
+      return `
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid #f1f5f9;font-size:12px;">
+          <strong>${escHtml(sup)}</strong>
+          ${isBuiltIn
+            ? '<span style="font-size:10.5px;color:#94a3b8;font-weight:600;">Built-in</span>'
+            : `<button type="button" class="btn btn-danger-soft btn-xs" data-del-sup="${i}">Remove</button>`}
+        </div>
+      `;
+    }).join('');
+  }
+
+  function applyCreatedPresetToTarget(preset, kind) {
+    const target = appState.pendingCatalogTarget;
+    const sh = getActiveSheet();
+
+    if (target && target.scope === 'row' && sh?.items?.[target.rowIdx]) {
+      const it = sh.items[target.rowIdx];
+      if (kind === 'cover') {
+        it.coverDesc = preset.description;
+        it.coverColor = preset.color;
+        it.coverSupplier = preset.supplier;
+      } else {
+        it.insertDesc = preset.description;
+        it.insertColor = preset.color;
+        it.insertSupplier = preset.supplier;
+      }
+      renderAll();
+      closeSupplierModal();
+      showToast(`Added & applied "${preset.description}" (${preset.supplier}) to Row #${target.rowIdx + 1}!`, 'success');
+      return;
+    }
+
+    if (target && target.scope === 'ruleModal') {
+      if (kind === 'cover') {
+        document.getElementById('ruleCoverDescInput').value = preset.description;
+        document.getElementById('ruleCoverColorInput').value = preset.color;
+        document.getElementById('ruleCoverSupplierInput').value = preset.supplier;
+      } else {
+        document.getElementById('ruleInsertDescInput').value = preset.description;
+        document.getElementById('ruleInsertColorInput').value = preset.color;
+        document.getElementById('ruleInsertSupplierInput').value = preset.supplier;
+      }
+      syncRuleModalMaterialDropdowns();
+      renderAll();
+      closeSupplierModal();
+      showToast(`Added "${preset.description}" (${preset.supplier}) to Model Rule!`, 'success');
+      return;
+    }
+
+    // Default / 'sheet' scope: apply across active sheet & sync dropdowns
+    if (kind === 'cover') {
+      applyCoverPresetToSheet(preset);
+    } else {
+      applyInsertPresetToSheet(preset);
+    }
+    if (target && target.scope === 'sheet') {
+      closeSupplierModal();
+    } else {
+      renderCatalogModalLists();
+    }
+  }
+
+  document.getElementById('addCoverPresetForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const descInp = document.getElementById('newCoverDescInput');
+    const supInp = document.getElementById('newCoverSupplierInput');
+    const colInp = document.getElementById('newCoverColorInput');
+
+    const description = descInp.value.trim();
+    const supplier = ensureSupplierRegistered(supInp.value);
+    const color = colInp.value.trim().toUpperCase() || 'NO DYE';
+    if (!description || !supplier) return;
+
+    let preset = findMatchingPreset(appState.coverPresets, description, supplier);
+    if (!preset) {
+      preset = {
+        id: 'cov_custom_' + Date.now(),
+        description,
+        color,
+        supplier,
+        isBuiltIn: false
+      };
+      appState.coverPresets.push(preset);
+      saveStoredJson(STORAGE_KEYS.COVER_PRESETS, appState.coverPresets);
+    } else {
+      preset.color = color;
+      saveStoredJson(STORAGE_KEYS.COVER_PRESETS, appState.coverPresets);
+    }
+
+    descInp.value = '';
+    supInp.value = '';
+    colInp.value = 'NO DYE';
+    applyCreatedPresetToTarget(preset, 'cover');
+  });
+
+  document.getElementById('addInsertPresetForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const descInp = document.getElementById('newInsertDescInput');
+    const supInp = document.getElementById('newInsertSupplierInput');
+    const colInp = document.getElementById('newInsertColorInput');
+
+    const description = descInp.value.trim();
+    const supplier = ensureSupplierRegistered(supInp.value);
+    const color = colInp.value.trim() || '17-4402 TCX PANTONE  NEUTRAL GREY';
+    if (!description || !supplier) return;
+
+    let preset = findMatchingPreset(appState.insertPresets, description, supplier);
+    if (!preset) {
+      preset = {
+        id: 'ins_custom_' + Date.now(),
+        description,
+        color,
+        supplier,
+        isBuiltIn: false
+      };
+      appState.insertPresets.push(preset);
+      saveStoredJson(STORAGE_KEYS.INSERT_PRESETS, appState.insertPresets);
+    } else {
+      preset.color = color;
+      saveStoredJson(STORAGE_KEYS.INSERT_PRESETS, appState.insertPresets);
+    }
+
+    descInp.value = '';
+    supInp.value = '';
+    applyCreatedPresetToTarget(preset, 'insert');
+  });
+
+  document.getElementById('coverPresetsListBox').addEventListener('click', (e) => {
+    const useBtn = e.target.closest('[data-use-cover]');
+    if (useBtn) {
+      const p = appState.coverPresets[Number(useBtn.dataset.useCover)];
+      if (p) applyCreatedPresetToTarget(p, 'cover');
+      return;
+    }
+    const delBtn = e.target.closest('[data-del-cover]');
+    if (delBtn) {
+      const idx = Number(delBtn.dataset.delCover);
+      const removed = appState.coverPresets[idx];
+      if (removed && !removed.isBuiltIn) {
+        appState.coverPresets.splice(idx, 1);
+        saveStoredJson(STORAGE_KEYS.COVER_PRESETS, appState.coverPresets);
+        renderCatalogModalLists();
+        renderAll();
+        showToast(`Removed Cover preset "${removed.description}"`, 'info');
+      }
+    }
+  });
+
+  document.getElementById('insertPresetsListBox').addEventListener('click', (e) => {
+    const useBtn = e.target.closest('[data-use-insert]');
+    if (useBtn) {
+      const p = appState.insertPresets[Number(useBtn.dataset.useInsert)];
+      if (p) applyCreatedPresetToTarget(p, 'insert');
+      return;
+    }
+    const delBtn = e.target.closest('[data-del-insert]');
+    if (delBtn) {
+      const idx = Number(delBtn.dataset.delInsert);
+      const removed = appState.insertPresets[idx];
+      if (removed && !removed.isBuiltIn) {
+        appState.insertPresets.splice(idx, 1);
+        saveStoredJson(STORAGE_KEYS.INSERT_PRESETS, appState.insertPresets);
+        renderCatalogModalLists();
+        renderAll();
+        showToast(`Removed Insert preset "${removed.description}"`, 'info');
+      }
+    }
+  });
+
+  document.getElementById('supplierListBox').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-del-sup]');
+    if (!btn) return;
+    const idx = Number(btn.dataset.delSup);
+    const removed = appState.suppliers[idx];
+    appState.suppliers.splice(idx, 1);
+    saveStoredJson(STORAGE_KEYS.SUPPLIERS, appState.suppliers);
+    renderCatalogModalLists();
+    showToast(`Removed supplier "${removed}"`, 'info');
+  });
+
+  document.getElementById('addSupplierForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const inp = document.getElementById('newSupplierNameInput');
+    const val = ensureSupplierRegistered(inp.value);
+    if (val) {
+      showToast(`Added supplier "${val}"`, 'success');
+    }
+    inp.value = '';
+    renderCatalogModalLists();
+  });
+
+  document.getElementById('openSuppliersBtn').addEventListener('click', () => openCatalogModal('covers', null));
+  document.getElementById('closeSupplierModalBtn').addEventListener('click', closeSupplierModal);
+  document.getElementById('doneSupplierModalBtn').addEventListener('click', closeSupplierModal);
+
+  // --------------------------------------------------------------------------
+  // 10. TOP ACTIONS: SAMPLE LOADER, CLEAR, PRINT A4, EXPORT .XLSX & OFFLINE .HTML
+  // --------------------------------------------------------------------------
+  document.getElementById('loadSampleSppBtn').addEventListener('click', () => {
+    appState.sheets = buildAuthenticSampleSheets();
+    appState.activeSheetIdx = 0;
+    document.getElementById('exportFileNameInput').dataset.userEdited = '';
+    renderAll();
+    showToast('Loaded KIDS 574 + KIDS 603 sample workbook!', 'success');
+  });
+
+  document.getElementById('clearSheetBtn').addEventListener('click', () => {
+    const sh = getActiveSheet();
+    if (!sh) return;
+    sh.items = [];
+    renderAll();
+    showToast(`Cleared rows on "${sh.name}"`, 'info');
+  });
+
+  // Export Formatted Excel (.xlsx)
+  document.getElementById('exportXlsxBtn').addEventListener('click', async () => {
+    const totalItems = appState.sheets.reduce((s, sh) => s + (sh.items?.length || 0), 0);
+    if (totalItems === 0) {
+      showToast('Add at least 1 sockliner row before exporting to Excel.', 'warning');
+      return;
+    }
+    const btn = document.getElementById('exportXlsxBtn');
+    const origHtml = btn.innerHTML;
+    btn.disabled = true;
+    try {
+      const blob = await window.exportSppWorkbookToXlsx(appState.sheets);
+      let fileName = (document.getElementById('exportFileNameInput').value || 'SPP_SOCKLINER.xlsx')
+        .replace(/[\\/:*?"<>|\x00-\x1f]/g, '_')
+        .trim() || 'SPP_SOCKLINER.xlsx';
+      if (!fileName.toLowerCase().endsWith('.xlsx')) fileName += '.xlsx';
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Exported "${fileName}" (${appState.sheets.length} sheet(s), ${totalItems} items)!`, 'success');
+    } catch (err) {
+      console.error('Excel export failed:', err);
+      showToast('Excel export failed: ' + err.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = origHtml;
+    }
+  });
+
+  // Direct A4 Landscape Print (6 items per page with repeated PWI header)
+  function buildPrintPagesForActiveSheet() {
+    const container = document.getElementById('print-exact-container');
+    const sh = getActiveSheet();
+    container.innerHTML = '';
+    if (!sh || !sh.items.length) return;
+
+    const h = sh.header;
+    const items = sh.items;
+
+    for (let start = 0; start < items.length; start += 6) {
+      const pageItems = items.slice(start, start + 6);
+      // Re-compute spans clipped to this 6-item A4 page
+      const localItems = pageItems.map((it, idx) => ({
+        ...it,
+        mergePicWithAbove: idx === 0 ? false : it.mergePicWithAbove
+      }));
+      const localSpans = window.computePictureSpans(localItems);
+      const spanMap = new Map();
+      const covered = new Set();
+      localSpans.forEach(sp => {
+        spanMap.set(sp.startIdx, sp);
+        for (let k = sp.startIdx + 1; k <= sp.endIdx; k++) covered.add(k);
+      });
+
+      const rowsHtml = localItems.map((it, localIdx) => {
+        const globalNo = start + localIdx + 1;
+        let picTd = '';
+        if (!covered.has(localIdx)) {
+          const sp = spanMap.get(localIdx);
+          const rSpan = (sp.endIdx - sp.startIdx + 1) * 3;
+          // Find picture from lead or original span owner
+          let picSrc = it.picture;
+          if (!picSrc) {
+            for (let scan = start + localIdx; scan >= 0; scan--) {
+              if (items[scan]?.picture) { picSrc = items[scan].picture; break; }
+              if (!items[scan]?.mergePicWithAbove) break;
+            }
+          }
+          picTd = `<td rowspan="${rSpan}" style="text-align:center;">${picSrc ? `<img src="${escHtml(picSrc)}" style="max-width:98%;max-height:${(sp.endIdx - sp.startIdx + 1) * 95}px;object-fit:contain;" />` : ''}</td>`;
+        }
+
+        return `
+          <tr>
+            <td rowspan="3" style="text-align:center;">${globalNo}</td>
+            <td style="height:34pt;">${escHtml(it.coverDesc)}</td>
+            <td rowspan="3" style="text-align:center;font-size:9pt;">${escHtml(it.art)}</td>
+            <td style="text-align:center;">${escHtml(it.coverColor)}</td>
+            <td></td>
+            <td rowspan="3" style="text-align:center;font-size:9pt;">${escHtml(it.gender)}</td>
+            <td rowspan="3" style="text-align:center;font-size:9pt;">${escHtml(it.size)}</td>
+            <td rowspan="3" style="text-align:center;font-weight:700;font-size:9pt;">${escHtml(it.qty)}</td>
+            <td rowspan="3" style="text-align:center;font-weight:700;">${escHtml(it.unit)}</td>
+            <td style="text-align:center;">${escHtml(it.coverSupplier)}</td>
+            <td style="text-align:center;">SOCKLINER COVER</td>
+            <td rowspan="3" style="text-align:center;">${escHtml(it.stage)}</td>
+            <td style="text-align:center;white-space:pre-line;">${escHtml(it.coverRemark)}</td>
+            ${picTd}
+          </tr>
+          <tr>
+            <td style="height:12pt;"></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td rowspan="2" style="text-align:center;">INSERT</td>
+            <td style="text-align:center;font-size:6.5pt;font-weight:700;">${sh.showProcessInMidRow ? escHtml(`PROCESS: ${it.process}`) : ''}</td>
+          </tr>
+          <tr>
+            <td style="height:34pt;">${escHtml(it.insertDesc)}</td>
+            <td style="text-align:center;">${escHtml(it.insertColor)}</td>
+            <td style="text-align:center;font-weight:700;font-size:8.5pt;">${escHtml(it.thickness)}</td>
+            <td style="text-align:center;">${escHtml(it.insertSupplier)}</td>
+            <td style="text-align:center;">${escHtml(it.insertRemark)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const pageEl = document.createElement('div');
+      pageEl.className = 'print-a4-page';
+      pageEl.innerHTML = `
+        <div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:4px;">
+          <img src="${window.PWI_LOGO_DATA_URL}" style="width:74px;height:60px;object-fit:contain;" />
+          <div style="font-family:Arial,sans-serif;line-height:1.22;">
+            <div style="font-size:9.5pt;font-weight:700;">${escHtml(h.companyName)}</div>
+            <div style="font-size:7.5pt;font-weight:700;">${escHtml(h.companyAddr1)}</div>
+            <div style="font-size:7.5pt;font-weight:700;">${escHtml(h.companyAddr2)}</div>
+            <div style="font-size:7.5pt;font-weight:700;">${escHtml(h.companyTel)}</div>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:230px 180px 1fr;gap:8px;align-items:end;margin-bottom:5px;font-size:8.5pt;font-weight:700;">
+          <div>
+            <div>DATE : ${escHtml(formatDisplayDate(h.date))}</div>
+            <div>Request By : ${escHtml(h.requestBy)}</div>
+            <div>MODEL : ${escHtml(h.model)}</div>
+          </div>
+          <div>
+            <div>STAGE : ${escHtml(h.stage)}</div>
+            <div>SEASON : ${escHtml(h.season)}</div>
+            <div>&nbsp;</div>
+          </div>
+          <div>
+            <div style="font-size:9.5pt;">${escHtml(h.department)}</div>
+            <div style="font-size:12pt;color:#ff0000;">XFD : ${escHtml(formatDisplayDate(h.xfd))}</div>
+          </div>
+        </div>
+        <table class="print-spp-table">
+          <colgroup>
+            <col style="width:2.6%;"/><col style="width:13.5%;"/><col style="width:7.2%;"/><col style="width:9.2%;"/>
+            <col style="width:4.8%;"/><col style="width:3.6%;"/><col style="width:4.2%;"/><col style="width:3.4%;"/>
+            <col style="width:3.2%;"/><col style="width:6.6%;"/><col style="width:5.6%;"/><col style="width:4.6%;"/>
+            <col style="width:16.5%;"/><col style="width:15%;"/>
+          </colgroup>
+          <thead>
+            <tr>
+              <th>NO</th><th>DESCRIPTION</th><th>ART#</th><th>COLOR</th><th>THICKNESS</th>
+              <th>GENDER</th><th>SIZE</th><th>QTY</th><th>UNIT</th><th>SUPPLIER</th>
+              <th>Component</th><th>STAGE</th><th>Remark</th><th>Picture</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      `;
+      container.appendChild(pageEl);
+    }
+  }
+
+  document.getElementById('printLandscapeBtn').addEventListener('click', () => {
+    const sh = getActiveSheet();
+    if (!sh || !sh.items.length) {
+      showToast('Add at least 1 sockliner row before printing.', 'warning');
+      return;
+    }
+    buildPrintPagesForActiveSheet();
+    window.print();
+  });
+
+  // Self-Contained Air-Gapped Offline Single-File .HTML Exporter
+  document.getElementById('downloadOfflineHtmlBtn').addEventListener('click', async () => {
+    try {
+      const safeJson = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/>/g, '\\u003e');
+      const bootstrapState = `<script id="pwi-baked-state">
+try {
+  localStorage.setItem(${safeJson(STORAGE_KEYS.MODEL_RULES)}, ${safeJson(JSON.stringify(appState.modelRules))});
+  localStorage.setItem(${safeJson(STORAGE_KEYS.SUPPLIERS)}, ${safeJson(JSON.stringify(appState.suppliers))});
+  localStorage.setItem(${safeJson(STORAGE_KEYS.COVER_PRESETS)}, ${safeJson(JSON.stringify(appState.coverPresets))});
+  localStorage.setItem(${safeJson(STORAGE_KEYS.INSERT_PRESETS)}, ${safeJson(JSON.stringify(appState.insertPresets))});
+  localStorage.setItem(${safeJson(STORAGE_KEYS.STAGES)}, ${safeJson(JSON.stringify(appState.stages))});
+} catch (e) {}
+<\/script>`;
+
+      let bundled = '';
+      if (!document.querySelector('link[href="./styles.css"]')) {
+        // Already running inside a single-file standalone HTML bundle / artifact
+        const clone = document.documentElement.cloneNode(true);
+        const oldBaked = clone.querySelector('#pwi-baked-state');
+        if (oldBaked) oldBaked.remove();
+        ['#liveExcelPaper', '#toastStack', '#print-exact-container', '#supplierPopover'].forEach(sel => {
+          const el = clone.querySelector(sel);
+          if (el) el.innerHTML = '';
+        });
+        bundled = '<!DOCTYPE html>\n' + clone.outerHTML.replace('<head>', () => `<head>\n${bootstrapState}`);
+      } else {
+        const [cssResp, xlsxResp, appResp, htmlResp] = await Promise.all([
+          fetch('./styles.css'),
+          fetch('./xlsx-exporter.js'),
+          fetch('./app.js'),
+          fetch('./index.html')
+        ]);
+        const [cssTxt, xlsxTxt, appTxt, htmlTxt] = await Promise.all([
+          cssResp.text(),
+          xlsxResp.text(),
+          appResp.text(),
+          htmlResp.text()
+        ]);
+
+        bundled = htmlTxt
+          .replace('<link rel="stylesheet" href="./styles.css" />', () => `<style>${cssTxt.replace(/<\/style>/gi, '<\\/style>')}</style>\n${bootstrapState}`)
+          .replace('<script src="./xlsx-exporter.js"></script>', () => `<script>${xlsxTxt.replace(/<\/script>/gi, '<\\/script>')}<\/script>`)
+          .replace('<script src="./app.js"></script>', () => `<script>${appTxt.replace(/<\/script>/gi, '<\\/script>')}<\/script>`);
+      }
+
+      const blob = new Blob([bundled], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'Parkland_SPP_Sockliner_Maker_OFFLINE.html';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Downloaded standalone Parkland_SPP_Sockliner_Maker_OFFLINE.html (with your Model Rules baked in)!', 'success');
+    } catch (err) {
+      showToast('Could not bundle offline HTML: ' + err.message, 'error');
+    }
+  });
+
+  // --------------------------------------------------------------------------
+  // 11. BOOTSTRAP ON LOAD
+  // --------------------------------------------------------------------------
+  appState.sheets = buildAuthenticSampleSheets();
+  appState.activeSheetIdx = 0;
+  renderAll();
+})();

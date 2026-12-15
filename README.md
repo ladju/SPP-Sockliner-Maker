@@ -1,0 +1,28 @@
+# SPP Sockliner Order Maker
+
+Create standardized **SPP (Surat Perintah Pekerjaan) Sockliner** order sheets for **PT Parkland World Indonesia (Development – New Balance)** with automatic formatting, customized Model Rules, and 100% client-side Excel (`.xlsx`) export.
+
+## Features
+
+- **Customized Model Rules**:
+  - Configure **Project Type** (`KIDS`, `ADULT / LIFESTYLE`, `PERFORMANCE / RUNNING`, `SMU / COLLAB`, `INLINE`, `TAKEDOWN`, or custom).
+  - Configure **Default Process** (`Screen Print`, `Sublimation`, `Digital Print`, `Heat Transfer`).
+  - Configure **Gender Grouping (Prefix Pattern)** & **Default Size** (longest prefix match on `ART#`, e.g., `G574` → `G` / `4M`, `P574` → `P` / `13M`, `I574` → `I` / `5W`, `I603` → `I` / `5M` & `3mm`), plus automatic slash-combined `ART#` quantity multiplication (e.g., `P5743S9/711` → `24 PRS`).
+  - Import & export Model Rules as `.json` to share presets across teammates.
+- **Model, Stage, Cover, Insert & Supplier Dropdowns**:
+  - Synchronized **Model** dropdowns across the top command bar, Document Header, and live Excel paper.
+  - **Stage** selector (`PROTO`, `GTM 1`, `GTM 2`, `CFM`, `SMS`, `CS 1`–`CS 3`, `EXT`, `BUY READY`, `TRIAL`, `PROD`, or `+ Custom`) synced to the header, item rows, and export filename.
+  - **Sockliner Cover** and **Insert Material** dropdown menus (sheet-wide and per-row) with built-in `+ Add Cover / Insert & Supplier` catalog management.
+  - Editable **SIZE** cells with rule defaults and one-click `Custom ↺` reset back to the Model Rule default.
+- **Authentic PWI Excel (`.xlsx`) Export & Import**:
+  - Zero-dependency client-side OpenXML `.xlsx` exporter generating multi-sheet workbooks (`KIDS 574`, `KIDS 603`, etc.) across Columns `A:R`, complete with embedded PWI header logo, red `XFD` target date, 3-row `SOCKLINER COVER` + `INSERT` merged blocks, merged `Column R` Picture cells, A4 Landscape page setup, and repeating print headers (`$2:$11`).
+  - Supports pasting screenshots (`Ctrl+V`), drag-and-drop/uploading artwork, or generating Coloro technical schematics via **Auto Sketch**.
+  - Import existing SPP `.xlsx` files for editing or download the standalone offline single-file HTML bundle (`Parkland_SPP_Sockliner_Maker_OFFLINE.html`).
+
+## Files
+
+- `index.html` — Main web application UI & modals
+- `styles.css` — Design system, live WYSIWYG SPP Excel grid, and A4 landscape print styles
+- `app.js` — Model Rules engine, Gender Prefix auto-formatting, Cover/Insert/Supplier catalog, and schematic generator
+- `xlsx-exporter.js` — Client-side OpenXML `.xlsx` workbook exporter & importer
+- `Parkland_SPP_Sockliner_Maker_OFFLINE.html` — Self-contained offline single-file bundle

@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SPP Sockliner Order Maker — PT Parkland World Indonesia</title>
+  <meta name="description" content="Create standardized SPP (Surat Perintah Pekerjaan) Sockliner order sheets with customized Model Rules, Gender Grouping prefix detection, Stage & Size defaults, and exact Excel (.xlsx) export." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='20 12 180 144'%3E%3Crect x='20' y='12' width='180' height='144' rx='28' fill='%23ffffff'/%3E%3Cg fill='%230172AE'%3E%3Cpath d='M113 18 H134 C156 18 171 31 171 50 C171 67 157 79 135 79 V68 C149 68 158 60 158 49 C158 37 148 29 133 29 H125 V146 H113 V18 Z'/%3E%3Cg transform='translate(220,0) scale(-1,1)'%3E%3Cpath d='M113 18 H134 C156 18 171 31 171 50 C171 67 157 79 135 79 V68 C149 68 158 60 158 49 C158 37 148 29 133 29 H125 V146 H113 V18 Z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+
+  <!-- ====================================================================
+       TOP COMMAND HEADER BAR
+       ==================================================================== -->
+  <header class="app-navbar no-print">
+    <div class="navbar-inner">
+      <div class="brand-cluster">
+        <div class="brand-logo-box" title="PT Parkland World Indonesia">
+          <svg viewBox="20 12 180 144" width="32" height="32" xmlns="http://www.w3.org/2000/svg" aria-label="Parkland Logo">
+            <g fill="#0172AE">
+              <path d="M113 18 H134 C156 18 171 31 171 50 C171 67 157 79 135 79 V68 C149 68 158 60 158 49 C158 37 148 29 133 29 H125 V146 C125 148 123 150 121 150 H116 C114 150 113 148 113 146 V18 Z" />
+              <path d="M130 50 H143 C169 50 186 67 186 90 C186 112 170 127 147 127 C146 127 146 124 148 122 C163 116 172 104 172 89 C172 72 160 61 142 61 V146 C142 148 140 150 138 150 H133 C131 150 130 148 130 146 V50 Z" />
+              <g transform="translate(220, 0) scale(-1, 1)">
+                <path d="M113 18 H134 C156 18 171 31 171 50 C171 67 157 79 135 79 V68 C149 68 158 60 158 49 C158 37 148 29 133 29 H125 V146 C125 148 123 150 121 150 H116 C114 150 113 148 113 146 V18 Z" />
+                <path d="M130 50 H143 C169 50 186 67 186 90 C186 112 170 127 147 127 C146 127 146 124 148 122 C163 116 172 104 172 89 C172 72 160 61 142 61 V146 C142 148 140 150 138 150 H133 C131 150 130 148 130 146 V50 Z" />
+              </g>
+            </g>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title-row">
+            <h1>SPP Sockliner Order Maker</h1>
+            <span class="status-pill status-pill-emerald">100% Free &amp; Offline</span>
+            <span class="status-pill status-pill-sky" id="workbookStatsPill">2 Sheets · 10 Items</span>
+          </div>
+          <p class="brand-subtitle">Surat Perintah Pekerjaan (SPP) Sockliner · Auto-formatting Cover &amp; Insert 3-Row Matrix + Customized Model Rules</p>
+        </div>
+      </div>
+
+      <div class="navbar-actions">
+        <div class="nav-model-group" title="Select Active Shoe Model or Customize Model Rules">
+          <span class="nav-model-prefix">Model</span>
+          <select id="navModelSelect" class="nav-model-select" aria-label="Select Active Shoe Model"></select>
+          <button type="button" id="openModelRulesBtn" class="nav-rules-gear-btn" title="Customize Model Rules (Gender Prefix Patterns, Default Sizes, Process & Project Type)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>
+            <span>Rules</span>
+          </button>
+        </div>
+
+        <button type="button" id="openSuppliersBtn" class="btn btn-dark-sec" title="Manage Sockliner Covers, Inserts & Suppliers">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 20h20"/><path d="M5 20V8l5 4V8l5 4V4h4v16"/></svg>
+          <span>Covers &amp; Suppliers</span>
+        </button>
+
+        <button type="button" id="loadSampleSppBtn" class="btn btn-dark-sec" title="Load authentic KIDS 574 + KIDS 603 SPP sample workbook">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg>
+          <span>Load 574 &amp; 603 Sample</span>
+        </button>
+
+        <button type="button" id="clearSheetBtn" class="btn btn-dark-sec btn-dark-danger" title="Clear items on current sheet">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+          <span>Clear Rows</span>
+        </button>
+
+        <button type="button" id="downloadOfflineHtmlBtn" class="btn btn-amber-ghost" title="Download 100% self-contained offline .html file with your Model Rules baked in">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Offline App (.html)</span>
+        </button>
+
+        <button type="button" id="printLandscapeBtn" class="btn btn-primary-blue" title="Print A4 Landscape SPP Sheet (6 items per page)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          <span>Print A4</span>
+        </button>
+
+        <button type="button" id="exportXlsxBtn" class="btn btn-export-excel" title="Export formatted SPP Excel workbook (.xlsx) with embedded PWI logo & pictures">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13l4 4m0-4l-4 4"/></svg>
+          <span>Export Excel (.xlsx)</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ====================================================================
+       MAIN WORKSPACE
+       ==================================================================== -->
+  <main class="workspace-main no-print">
+
+    <!-- WORKBOOK SHEET TABS & EXPORT FILENAME BAR -->
+    <section class="workbook-tabs-bar" aria-label="Workbook Sheet Tabs">
+      <div class="tabs-list">
+        <div id="sheetTabsContainer" class="tabs-list"></div>
+        <button type="button" id="addSheetTabBtn" class="btn btn-subtle btn-sm" title="Add another Model Worksheet Tab to this Excel workbook">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>Add Model Sheet Tab</span>
+        </button>
+        <button type="button" id="duplicateSheetTabBtn" class="btn btn-light btn-sm" title="Duplicate active worksheet tab">
+          <span>Duplicate Tab</span>
+        </button>
+      </div>
+
+      <div class="workbook-file-box">
+        <label for="exportFileNameInput">Excel File:</label>
+        <input type="text" id="exportFileNameInput" class="filename-input" value="SPP_SOCKLINER_KIDS_574.603_GTM_2_S1-28.xlsx" />
+      </div>
+    </section>
+
+    <!-- TOP CONTROL DECK (DOCUMENT METADATA + QUICK BATCH GENERATOR) -->
+    <section class="control-deck">
+
+      <!-- LEFT: SPP DOCUMENT HEADER & MODEL PROFILE SETTINGS -->
+      <div class="panel-card">
+        <div class="panel-header">
+          <div class="panel-title-group">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0172ae" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            <h2>SPP Document Header &amp; Active Model Rule</h2>
+            <span id="activeProjectTypeBadge" class="badge-tag badge-project">PROJECT: KIDS</span>
+            <span id="activeProcessBadge" class="badge-tag badge-process-screen">SCREEN PRINT</span>
+          </div>
+          <button type="button" id="editRulesInlineBtn" class="btn btn-light btn-sm">
+            <span>Customize Model Rules</span>
+          </button>
+        </div>
+
+        <div class="form-grid-4">
+          <div class="field-group">
+            <label class="field-label" for="sheetModelProfileSelect">
+              <span>Model (Row 8)</span>
+              <button type="button" id="quickNewModelBtn" class="btn-xs btn-subtle" style="border:none;cursor:pointer;font-weight:700;color:#0172ae;" title="Add or customize Model in dropdown">+ New</button>
+            </label>
+            <select id="sheetModelProfileSelect" class="field-select"></select>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="headerProcessSelect">Process (Default)</label>
+            <select id="headerProcessSelect" class="field-select">
+              <option value="Screen Print">Screen Print</option>
+              <option value="Sublimation">Sublimation</option>
+              <option value="Digital Print">Digital Print</option>
+              <option value="Heat Transfer">Heat Transfer</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="headerStageSelect">
+              <span>Stage (Selected)</span>
+              <button type="button" id="addCustomStageBtn" class="btn-xs btn-subtle" style="border:none;cursor:pointer;font-weight:700;color:#0172ae;" title="Add custom Stage option">+ Custom</button>
+            </label>
+            <select id="headerStageSelect" class="field-select"></select>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="headerSeasonInput">Season (Row 7)</label>
+            <input type="text" id="headerSeasonInput" list="seasonPresets" class="field-input" placeholder="e.g. S1-28" />
+            <datalist id="seasonPresets">
+              <option value="S1-28"></option>
+              <option value="S2-28"></option>
+              <option value="F1-28"></option>
+              <option value="F2-28"></option>
+              <option value="S1-29"></option>
+            </datalist>
+          </div>
+        </div>
+
+        <div class="form-grid-4">
+          <div class="field-group">
+            <label class="field-label" for="headerDateInput">Order Date (Row 6)</label>
+            <input type="date" id="headerDateInput" class="field-input" />
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="headerXfdInput" style="color:#dc2626;">XFD Target Date (Red)</label>
+            <input type="date" id="headerXfdInput" class="field-input xfd-input" />
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="headerRequestByInput">Request By (Row 7)</label>
+            <input type="text" id="headerRequestByInput" class="field-input" placeholder="e.g. BRIAN TRI" />
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="headerTabNameInput">Excel Sheet Tab Name</label>
+            <input type="text" id="headerTabNameInput" class="field-input" maxlength="31" placeholder="e.g. KIDS 574" />
+          </div>
+        </div>
+
+        <!-- Sockliner Cover & Insert Material Dropdown Selectors (+ Add Custom Cover & Supplier) -->
+        <div class="form-grid-2">
+          <div class="field-group">
+            <label class="field-label" for="sheetCoverSelect">
+              <span>Sockliner Cover (Selected)</span>
+              <button type="button" id="quickAddCoverBtn" class="btn-xs btn-subtle" style="border:none;cursor:pointer;font-weight:700;color:#0172ae;" title="Add another Sockliner Cover and its Supplier">+ Add Cover &amp; Supplier</button>
+            </label>
+            <select id="sheetCoverSelect" class="field-select"></select>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="sheetInsertSelect">
+              <span>Insert Material (Selected)</span>
+              <button type="button" id="quickAddInsertBtn" class="btn-xs btn-subtle" style="border:none;cursor:pointer;font-weight:700;color:#0172ae;" title="Add another Insert material and its Supplier">+ Add Insert &amp; Supplier</button>
+            </label>
+            <select id="sheetInsertSelect" class="field-select"></select>
+          </div>
+        </div>
+
+        <!-- Active Gender Grouping -> Default Size & Thickness Rule Summary -->
+        <div class="active-rule-strip">
+          <div class="gender-rule-chips" id="activeRuleChipsContainer"></div>
+          <button type="button" id="reapplyModelRulesBtn" class="btn btn-light btn-xs" title="Re-apply active Model Rule materials, suppliers, and default sizes to non-custom rows on this sheet">
+            <span>Apply Rule Defaults to Sheet</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- RIGHT: QUICK BATCH ARTICLE / COLORWAY PACK GENERATOR & .XLSX IMPORT -->
+      <div class="panel-card">
+        <div class="panel-header">
+          <div class="panel-title-group">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            <h2>Quick Add Articles / Colorway Pack</h2>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" id="addGenderPackBtn" class="btn btn-subtle btn-sm" title="Add one full G / P / I (or M / W / U) set from active Model Rule">
+              <span>+ Add Full Gender Pack</span>
+            </button>
+            <button type="button" id="addSingleRowBtn" class="btn btn-light btn-sm">
+              <span>+ Single Row</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="quick-batch-box">
+          <div class="form-grid-2">
+            <div class="field-group">
+              <label class="field-label" for="batchArtInput">ART# Code(s) — Auto-Detects Gender &amp; Size</label>
+              <input type="text" id="batchArtInput" class="field-input" placeholder="e.g. G5743UX, P5743S9/711, I5744A8" />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="batchLogoColorInput">Logo / Graphic Colorway (Optional)</label>
+              <input type="text" id="batchLogoColorInput" class="field-input" placeholder="e.g. TEAM RED/010-35-35" />
+            </div>
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <label class="field-label" for="batchProcessSelect" style="margin:0;">Process:</label>
+              <select id="batchProcessSelect" class="field-select" style="width:auto;padding:4px 8px;font-size:11.5px;">
+                <option value="">Model Default</option>
+                <option value="Screen Print">Screen Print</option>
+                <option value="Sublimation">Sublimation</option>
+                <option value="Digital Print">Digital Print</option>
+                <option value="Heat Transfer">Heat Transfer</option>
+              </select>
+
+              <label class="field-label" for="batchMergePicSelect" style="margin:0;">Picture Cell:</label>
+              <select id="batchMergePicSelect" class="field-select" style="width:auto;padding:4px 8px;font-size:11.5px;">
+                <option value="rule">Per Model Rule</option>
+                <option value="gp_sep_i">Merge G+P (Separate I)</option>
+                <option value="merge_all">Merge Whole Pack</option>
+                <option value="individual">Individual Per Row</option>
+              </select>
+            </div>
+
+            <button type="button" id="generateBatchRowsBtn" class="btn btn-export-excel btn-sm">
+              <span>+ Generate SPP Rows</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Existing .xlsx Importer Strip -->
+        <div id="xlsxDropStrip" class="drop-import-strip">
+          <div style="font-size:11.5px;color:#334155;">
+            <strong>Have an existing SPP Excel (.xlsx)?</strong> Drop it here or import to edit &amp; re-export.
+          </div>
+          <label class="btn btn-light btn-xs" style="cursor:pointer;">
+            <span>Import .xlsx</span>
+            <input type="file" id="importXlsxFileInput" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ====================================================================
+         AUTHENTIC LIVE WYSIWYG SPP EXCEL SHEET PREVIEW & INLINE EDITOR
+         ==================================================================== -->
+    <section class="sheet-card" aria-label="Live SPP Sockliner Excel Sheet">
+      <div class="sheet-card-toolbar">
+        <div>
+          <strong style="font-size:13px;color:#0f172a;">Live SPP Sockliner Sheet Editor (Exact Columns A : R · 3-Row Cover + Insert Format)</strong>
+          <div style="font-size:11.5px;color:#64748b;margin-top:1px;">
+            Edit any cell directly · Typing <strong>ART#</strong> auto-applies Gender &amp; Default Size · <strong>SIZE</strong> can be changed anytime · Click any <strong>Picture</strong> box &amp; press <kbd style="background:#e2e8f0;padding:1px 5px;border-radius:4px;font-size:10px;font-weight:700;">Ctrl+V</kbd> to paste artwork.
+          </div>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;color:#334155;cursor:pointer;">
+            <input type="checkbox" id="showProcessMidRowToggle" />
+            <span>Export Process Label in Excel Mid-Row</span>
+          </label>
+          <button type="button" id="autoSketchAllBtn" class="btn btn-light btn-sm" title="Generate clean sockliner schematic previews for rows without pictures">
+            <span>Auto-Generate Missing Sketches</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="sheet-viewport">
+        <div class="excel-paper" id="liveExcelPaper">
+          <!-- Dynamically rendered authentic PWI SPP Header + A..R 3-row item matrix -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Dedicated Direct A4 Landscape Print Container -->
+  <div id="print-exact-container"></div>
+
+  <!-- Datalist for Quick Footwear Sample Sizes (User can pick OR type any custom size!) -->
+  <datalist id="footwearSizePresets">
+    <option value="4M"></option>
+    <option value="4.5M"></option>
+    <option value="5M"></option>
+    <option value="5W"></option>
+    <option value="7W"></option>
+    <option value="7.5W"></option>
+    <option value="8M"></option>
+    <option value="8.5M"></option>
+    <option value="9M"></option>
+    <option value="9.5M"></option>
+    <option value="10M"></option>
+    <option value="11M"></option>
+    <option value="12M"></option>
+    <option value="13M"></option>
+  </datalist>
+
+  <!-- ====================================================================
+       CUSTOMIZED MODEL RULES MODAL (GENDER PREFIXES, SIZE, PROCESS, PROJECT TYPE)
+       ==================================================================== -->
+  <div id="modelRulesModal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="modelRulesModalTitle">
+    <div class="modal-window">
+      <div class="modal-header">
+        <div>
+          <h3 id="modelRulesModalTitle">Customized Shoe Model Rules — SPP Sockliner</h3>
+          <p>Configure Project Type, Default Process (Sublimation / Digital Print / Screen Print), Gender Grouping (Prefix Pattern), Default Size, and Cover/Insert Specs</p>
+        </div>
+        <button type="button" id="closeModelRulesModalBtn" class="btn btn-dark-sec btn-sm">✕ Close</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Profile Selector & Import/Export JSON Bar -->
+        <div class="active-rule-strip" style="padding:10px 12px;">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+            <label for="modalProfileSelect" style="font-size:12px;font-weight:700;">Editing Model Rule:</label>
+            <select id="modalProfileSelect" class="field-select" style="width:auto;min-width:190px;"></select>
+            <button type="button" id="newModelRuleBtn" class="btn btn-rules btn-sm">+ New Model Rule</button>
+            <button type="button" id="dupModelRuleBtn" class="btn btn-light btn-sm">Duplicate</button>
+            <button type="button" id="delModelRuleBtn" class="btn btn-danger-soft btn-sm">Delete</button>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button type="button" id="exportRulesJsonBtn" class="btn btn-light btn-sm">Export .JSON</button>
+            <label class="btn btn-light btn-sm" style="cursor:pointer;">
+              <span>Import .JSON</span>
+              <input type="file" id="importRulesJsonInput" accept=".json,application/json" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Core Model Metadata: Name, Project Type, Default Process, Sheet Tab, Picture Grouping -->
+        <div class="form-grid-4">
+          <div class="field-group">
+            <label class="field-label" for="ruleModelNameInput">Model Code / Name</label>
+            <input type="text" id="ruleModelNameInput" class="field-input" placeholder="e.g. KIDS 574" />
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="ruleProjectTypeInput">Project Type</label>
+            <input type="text" id="ruleProjectTypeInput" list="projectTypePresets" class="field-input" placeholder="e.g. KIDS, ADULT, SMU" />
+            <datalist id="projectTypePresets">
+              <option value="KIDS"></option>
+              <option value="ADULT / LIFESTYLE"></option>
+              <option value="PERFORMANCE / RUNNING"></option>
+              <option value="SMU / COLLAB"></option>
+              <option value="INLINE"></option>
+              <option value="TAKEDOWN"></option>
+              <option value="INFANT / TODDLER"></option>
+            </datalist>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="ruleDefaultProcessSelect">Default Process</label>
+            <select id="ruleDefaultProcessSelect" class="field-select">
+              <option value="Screen Print">Screen Print</option>
+              <option value="Sublimation">Sublimation</option>
+              <option value="Digital Print">Digital Print</option>
+              <option value="Heat Transfer">Heat Transfer</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="ruleSheetTabInput">Default Sheet Tab Name</label>
+            <input type="text" id="ruleSheetTabInput" class="field-input" maxlength="31" placeholder="e.g. KIDS 574" />
+          </div>
+        </div>
+
+        <!-- Default Sockliner Cover & Insert Material / Supplier Rules -->
+        <div class="form-grid-4">
+          <div class="field-group">
+            <label class="field-label" for="ruleCoverPresetSelect">
+              <span>Cover Preset Dropdown</span>
+              <button type="button" id="ruleAddCoverPresetBtn" class="btn-xs btn-subtle" style="border:none;cursor:pointer;font-weight:700;color:#0172ae;">+ Add</button>
+            </label>
+            <select id="ruleCoverPresetSelect" class="field-select"></select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="ruleCoverDescInput">Sockliner Cover Description</label>
+            <input type="text" id="ruleCoverDescInput" class="field-input" placeholder="e.g. LJ-B1-1-VEPM5 NO DYE, 44.0IN" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="ruleCoverColorInput">Default Cover Color</label>
+            <input type="text" id="ruleCoverColorInput" class="field-input" placeholder="e.g. NO DYE" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="ruleCoverSupplierInput">Default Cover Supplier</label>
+            <div class="field-combo">
+              <input type="text" id="ruleCoverSupplierInput" class="field-input" placeholder="e.g. LONG JOHN (IDN)" />
+              <button type="button" id="pickRuleCoverSupBtn" class="btn btn-light btn-sm" title="Pick Supplier">▾</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-grid-4">
+          <div class="field-group">
+            <label class="field-label" for="ruleInsertPresetSelect">
+              <span>Insert Preset Dropdown</span>
+              <button type="button" id="ruleAddInsertPresetBtn" class="btn-xs btn-subtle" style="border:none;cursor:pointer;font-weight:700;color:#0172ae;">+ Add</button>
+            </label>
+            <select id="ruleInsertPresetSelect" class="field-select"></select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="ruleInsertDescInput">Insert (EVA) Description</label>
+            <input type="text" id="ruleInsertDescInput" class="field-input" placeholder="e.g. ReInsert DCEVA35C(40% recycle), Die Cut" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="ruleInsertColorInput">Default Insert Color</label>
+            <input type="text" id="ruleInsertColorInput" class="field-input" placeholder="e.g. 17-4402 TCX PANTONE NEUTRAL GREY" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="ruleInsertSupplierInput">Default Insert Supplier</label>
+            <div class="field-combo">
+              <input type="text" id="ruleInsertSupplierInput" class="field-input" placeholder="e.g. CBMJ" />
+              <button type="button" id="pickRuleInsertSupBtn" class="btn btn-light btn-sm" title="Pick Supplier">▾</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field-group">
+            <label class="field-label" for="rulePicGroupModeSelect">Default Picture Merging (Column R)</label>
+            <select id="rulePicGroupModeSelect" class="field-select">
+              <option value="gp_sep_i">Merge G + P together, Separate I (e.g. KIDS 574)</option>
+              <option value="merge_all">Merge All Genders in Pack (e.g. KIDS 603 G+P+I)</option>
+              <option value="individual">Individual Picture Box Per Row</option>
+            </select>
+          </div>
+          <div class="field-group" style="justify-content:flex-end;">
+            <label style="display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:600;padding:7px 0;cursor:pointer;">
+              <input type="checkbox" id="ruleMultiplySlashQtyCheckbox" checked />
+              <span>Auto-multiply Base Qty when ART# combines slash colorways (e.g. <code>P5743S9/711</code> = 2 × 12 = 24 PRS)</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Gender Grouping (Prefix Pattern), Size, Process, Thickness & Remark Rules Table -->
+        <div>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+            <div>
+              <strong style="font-size:12.5px;color:#0f172a;">Gender Grouping (Prefix Pattern), Default Size &amp; Process Rules</strong>
+              <div style="font-size:11px;color:#64748b;">When an <code>ART#</code> matches a Prefix Pattern (e.g. <code>G574</code>, <code>P574</code>, <code>I574</code>), Gender, Default Size, Process, Thickness &amp; Remarks auto-fill. Use <code>{LOGO_COLOR}</code> in Cover Remark Template.</div>
+            </div>
+            <button type="button" id="addGenderRuleRowBtn" class="btn btn-export-excel btn-sm">+ Add Gender Group</button>
+          </div>
+
+          <div class="rules-table-wrap">
+            <table class="rules-table">
+              <thead>
+                <tr>
+                  <th style="width:64px;">Gender</th>
+                  <th style="width:155px;">Prefix Pattern(s)</th>
+                  <th style="width:82px;">Default Size</th>
+                  <th style="width:128px;">Process</th>
+                  <th style="width:76px;">Thickness</th>
+                  <th style="width:68px;">Base Qty</th>
+                  <th>Cover Remark Template</th>
+                  <th>Insert Remark Template</th>
+                  <th style="width:38px;"></th>
+                </tr>
+              </thead>
+              <tbody id="genderRulesTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" id="resetDefaultRulesBtn" class="btn btn-subtle btn-sm">Reset Default Model Rules</button>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button type="button" id="cancelModelRulesBtn" class="btn btn-light">Cancel</button>
+          <button type="button" id="saveModelRulesBtn" class="btn btn-rules">Save &amp; Apply Model Rule</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       SOCKLINER COVERS, INSERTS & SUPPLIERS CATALOG MODAL
+       ==================================================================== -->
+  <div id="supplierModal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="supplierModalTitle">
+    <div class="modal-window modal-window-md">
+      <div class="modal-header">
+        <div>
+          <h3 id="supplierModalTitle">Manage Sockliner Covers, Inserts &amp; Suppliers</h3>
+          <p>Add custom Sockliner Cover materials + their Supplier, EVA/Foam Inserts, or Supplier presets</p>
+        </div>
+        <button type="button" id="closeSupplierModalBtn" class="btn btn-dark-sec btn-sm">✕ Close</button>
+      </div>
+      <div class="modal-body">
+        <datalist id="supplierPresetsDatalist"></datalist>
+
+        <!-- 3-Tab Switcher -->
+        <div class="catalog-tab-bar" role="tablist">
+          <button type="button" class="catalog-tab-btn active" data-cat-tab="covers">Sockliner Covers</button>
+          <button type="button" class="catalog-tab-btn" data-cat-tab="inserts">Inserts (EVA / Foam)</button>
+          <button type="button" class="catalog-tab-btn" data-cat-tab="suppliers">Suppliers Only</button>
+        </div>
+
+        <!-- TAB 1: SOCKLINER COVERS + SUPPLIER -->
+        <div id="catPanelCovers" style="display:flex;flex-direction:column;gap:12px;">
+          <form id="addCoverPresetForm" class="quick-batch-box">
+            <div style="font-size:12px;font-weight:700;color:#0f172a;">Add New Sockliner Cover &amp; Supplier</div>
+            <div class="form-grid-3">
+              <div class="field-group" style="grid-column:span 1;">
+                <label class="field-label" for="newCoverDescInput">Cover Description *</label>
+                <input type="text" id="newCoverDescInput" class="field-input" maxlength="200" placeholder="e.g. VISA TERRY R100 NO DYE, 44IN" required />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="newCoverSupplierInput">Cover Supplier *</label>
+                <input type="text" id="newCoverSupplierInput" list="supplierPresetsDatalist" class="field-input" maxlength="80" placeholder="e.g. LONG JOHN (IDN), DONG JIN" required />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="newCoverColorInput">Default Cover Color</label>
+                <input type="text" id="newCoverColorInput" class="field-input" maxlength="100" value="NO DYE" placeholder="e.g. NO DYE or BLACK" />
+              </div>
+            </div>
+            <div style="display:flex;justify-content:flex-end;">
+              <button type="submit" class="btn btn-export-excel btn-sm">+ Add Cover &amp; Apply</button>
+            </div>
+          </form>
+
+          <div id="coverPresetsListBox" style="border:1px solid #cbd5e1;border-radius:10px;max-height:270px;overflow-y:auto;"></div>
+        </div>
+
+        <!-- TAB 2: INSERTS (EVA / FOAM) + SUPPLIER -->
+        <div id="catPanelInserts" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+          <form id="addInsertPresetForm" class="quick-batch-box">
+            <div style="font-size:12px;font-weight:700;color:#0f172a;">Add New Insert Material &amp; Supplier</div>
+            <div class="form-grid-3">
+              <div class="field-group">
+                <label class="field-label" for="newInsertDescInput">Insert Description *</label>
+                <input type="text" id="newInsertDescInput" class="field-input" maxlength="200" placeholder="e.g. Ortholite Hybrid X40, Molded" required />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="newInsertSupplierInput">Insert Supplier *</label>
+                <input type="text" id="newInsertSupplierInput" list="supplierPresetsDatalist" class="field-input" maxlength="80" placeholder="e.g. CBMJ, ORTHOLITE" required />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="newInsertColorInput">Default Insert Color</label>
+                <input type="text" id="newInsertColorInput" class="field-input" maxlength="120" value="17-4402 TCX PANTONE  NEUTRAL GREY" placeholder="e.g. 17-4402 TCX PANTONE NEUTRAL GREY" />
+              </div>
+            </div>
+            <div style="display:flex;justify-content:flex-end;">
+              <button type="submit" class="btn btn-export-excel btn-sm">+ Add Insert &amp; Apply</button>
+            </div>
+          </form>
+
+          <div id="insertPresetsListBox" style="border:1px solid #cbd5e1;border-radius:10px;max-height:270px;overflow-y:auto;"></div>
+        </div>
+
+        <!-- TAB 3: SUPPLIERS ONLY -->
+        <div id="catPanelSuppliers" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+          <form id="addSupplierForm" style="display:flex;gap:8px;">
+            <input type="text" id="newSupplierNameInput" class="field-input" maxlength="80" placeholder="Enter supplier (e.g. LONG JOHN (IDN), DONG JIN, CBMJ)" required />
+            <button type="submit" class="btn btn-primary-blue">Add Supplier</button>
+          </form>
+          <div id="supplierListBox" style="border:1px solid #cbd5e1;border-radius:10px;max-height:260px;overflow-y:auto;"></div>
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content:flex-end;">
+        <button type="button" id="doneSupplierModalBtn" class="btn btn-light">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Supplier Popover Menu -->
+  <div id="supplierPopover" class="popover-menu hidden no-print"></div>
+
+  <!-- Toast Notifications -->
+  <div id="toastStack" class="toast-stack no-print"></div>
+
+  <script src="./xlsx-exporter.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
