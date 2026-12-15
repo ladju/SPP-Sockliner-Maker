@@ -6934,9 +6934,31 @@ try {
   });
 
   // --------------------------------------------------------------------------
-  // 11. BOOTSTRAP ON LOAD
+  // 11. BOOTSTRAP ON LOAD (CLEAN EMPTY SHEET)
   // --------------------------------------------------------------------------
-  appState.sheets = buildAuthenticSampleSheets();
+  const firstRule = appState.modelRules[0];
+  appState.sheets = [
+    {
+      id: 'sheet_init',
+      name: firstRule?.sheetTab || firstRule?.name || 'KIDS 574',
+      modelRuleId: firstRule?.id || 'rule_kids_574',
+      showProcessInMidRow: false,
+      header: {
+        companyName: 'PT  PARKLAND WORLD INDONESIA',
+        companyAddr1: 'Jalan Lanud Gorda KM. 68 Desa Julang',
+        companyAddr2: 'Kecamatan Cikande Kabupaten Serang',
+        companyTel: 'Telp. (0254) 402-301~303, Fax (0254) 402 304',
+        date: new Date().toISOString().slice(0, 10),
+        requestBy: safeGetRawStorage(STORAGE_KEYS.REQUESTER) || 'BRIAN TRI',
+        model: firstRule?.name || 'KIDS 574',
+        stage: 'GTM 2',
+        season: 'S1-28',
+        department: 'DEVELOPMENT - NEW BALANCE',
+        xfd: ''
+      },
+      items: []
+    }
+  ];
   appState.activeSheetIdx = 0;
   renderAll();
 })();
