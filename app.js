@@ -837,6 +837,8 @@
       coverRemark,
       insertRemark: opts.insertRemark ?? (gRule?.insertRemarkTpl || 'WThickness EVA 4mm, W/ Hardness 35+/_3 W/ skived arch'),
       mergePicWithAbove: Boolean(opts.mergePicWithAbove),
+      packId: opts.packId || null,
+      pictureColor: opts.pictureColor || null,
       picture: opts.picture || null
     };
 
@@ -856,11 +858,12 @@
     const r574 = getRuleById('rule_kids_574');
     const r603 = getRuleById('rule_kids_603');
 
-    // Sheet 1: KIDS 574 (First 6 items = Full Page 1 from user's attached Excel & screenshot!)
+    // Sheet 1: KIDS 574 (First 6 items = 2 complete G/P/I packs on Page 1)
     const s574Items = [
       createItemFromRule(r574, {
         art: 'G5743UX',
         stage: 'GTM 2',
+        packId: 'sample_574_pack1',
         coverRemark: 'W/ HEAT TRANSFER LOGO:  "NB"+"new balance" + "574": SIGNAL PINK/152-64-30, SPLASH: VIOLET CRUSH/134-52-27, SPLASH BORDER: BLACK/145-17-00 as design.\n15mm insert logo space from rear edge ',
         mergePicWithAbove: false,
         autoSketch: true
@@ -868,12 +871,14 @@
       createItemFromRule(r574, {
         art: 'P5743S9/711',
         stage: 'GTM 2',
+        packId: 'sample_574_pack1',
         coverRemark: 'W/ HEAT TRANSFER LOGO:  "NB"+"new balance" + "574": SIGNAL PINK/152-64-30, SPLASH: VIOLET CRUSH/134-52-27, SPLASH BORDER: BLACK/145-17-00 as design.\n15mm insert logo space from rear edge ',
         mergePicWithAbove: true
       }),
       createItemFromRule(r574, {
         art: 'I5744A8',
         stage: 'GTM 2',
+        packId: 'sample_574_pack1',
         coverRemark: 'W/ HEAT TRANSFER LOGO: "new-b" + "new balance": VIOLET CRUSH/134-52-27\n12mm insert logo space from rear edge',
         mergePicWithAbove: false,
         autoSketch: true
@@ -881,6 +886,7 @@
       createItemFromRule(r574, {
         art: 'G5741SX',
         stage: 'GTM 2',
+        packId: 'sample_574_pack2',
         coverRemark: 'W/ HEAT TRANSFER LOGO:  "NB"+"new balance" + "574": BLACK/145-17-00, SPLASH: BRIGHTON GREY/000-73-00, SPLASH BORDER: BLACK/145-17-00 as design.\n15mm insert logo space from rear edge ',
         mergePicWithAbove: false,
         autoSketch: true
@@ -888,12 +894,14 @@
       createItemFromRule(r574, {
         art: 'P574300/3N7',
         stage: 'GTM 2',
+        packId: 'sample_574_pack2',
         coverRemark: 'W/ HEAT TRANSFER LOGO:  "NB"+"new balance" + "574": BLACK/145-17-00, SPLASH: BRIGHTON GREY/000-73-00, SPLASH BORDER: BLACK/145-17-00 as design.\n15mm insert logo space from rear edge ',
         mergePicWithAbove: true
       }),
       createItemFromRule(r574, {
         art: 'I5745FH',
         stage: 'GTM 2',
+        packId: 'sample_574_pack2',
         coverRemark: 'W/ HEAT TRANSFER LOGO: "new-b" + "new balance": BLACK/145-17-00\n12mm insert logo space from rear edge',
         mergePicWithAbove: false,
         autoSketch: true
@@ -905,6 +913,7 @@
       createItemFromRule(r603, {
         art: 'G6034EQ',
         stage: 'GTM 2',
+        packId: 'sample_603_pack1',
         logoColor: 'RAINSHADOW/127-48-17',
         mergePicWithAbove: false,
         autoSketch: true
@@ -912,18 +921,21 @@
       createItemFromRule(r603, {
         art: 'P6032S3',
         stage: 'GTM 2',
+        packId: 'sample_603_pack1',
         logoColor: 'RAINSHADOW/127-48-17',
         mergePicWithAbove: true
       }),
       createItemFromRule(r603, {
         art: 'I60337I',
         stage: 'GTM 2',
+        packId: 'sample_603_pack1',
         logoColor: 'RAINSHADOW/127-48-17',
         mergePicWithAbove: true
       }),
       createItemFromRule(r603, {
         art: 'G603857',
         stage: 'GTM 2',
+        packId: 'sample_603_pack2',
         logoColor: 'MICRO GREEN/055-87-30',
         mergePicWithAbove: false,
         autoSketch: true
@@ -931,12 +943,14 @@
       createItemFromRule(r603, {
         art: 'P6035GE',
         stage: 'GTM 2',
+        packId: 'sample_603_pack2',
         logoColor: 'MICRO GREEN/055-87-30',
         mergePicWithAbove: true
       }),
       createItemFromRule(r603, {
         art: 'I6038AB',
         stage: 'GTM 2',
+        packId: 'sample_603_pack2',
         logoColor: 'MICRO GREEN/055-87-30',
         mergePicWithAbove: true
       })
@@ -2211,6 +2225,7 @@
     const modelDigits = (rule.name.match(/\d{3,4}/) || ['574'])[0];
     const packNum = Math.floor((sh.items.length / Math.max(1, rule.genderRules.length)) + 1);
 
+    const packId = 'pack_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
     const newPack = (rule.genderRules || []).map(gr => {
       const samplePrefix = (gr.prefixes && gr.prefixes[0]) ? gr.prefixes[0] : `${gr.gender}${modelDigits}`;
       const artCode = `${samplePrefix}${String(packNum).padStart(2, '0')}A`;
@@ -2218,6 +2233,7 @@
         art: artCode,
         gender: gr.gender,
         stage: sh.header.stage,
+        packId,
         logoColor,
         process: procOverride || gr.process || rule.defaultProcess,
         autoSketch: false
@@ -2287,9 +2303,11 @@
     const mergeChoice = document.getElementById('batchMergePicSelect').value;
     const mode = mergeChoice === 'rule' ? rule.picGroupMode : mergeChoice;
 
+    const batchPackId = 'pack_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
     const generated = artTokens.map(art => createItemFromRule(rule, {
       art,
       stage: sh.header.stage,
+      packId: artTokens.length <= Math.max(4, (rule.genderRules || []).length) ? batchPackId : null,
       logoColor,
       process: procOverride || undefined,
       autoSketch: false
@@ -3410,23 +3428,57 @@
     try { return Object.assign({ rows: 6, density: 'normal' }, JSON.parse(localStorage.getItem(PRINT_CFG_KEY) || '{}')); }
     catch (e) { return { rows: 6, density: 'normal' }; }
   })();
-  const PRINT_DENSITY = { normal: [34, 12, 34], compact: [23, 9, 23], tight: [17, 7, 17] };
-  // Returns [[start,end),...] page ranges; a merged-picture pack is never split.
+  // Tuned row heights (pt) so 6 rows at Normal fit within 1 A4 Landscape sheet even with Chrome Headers & Footers ON
+  const PRINT_DENSITY = { normal: [24, 9, 24], compact: [19, 7, 19], tight: [15, 6, 15] };
+
+  // Group items into unbreakable packs:
+  // 1) Any row with mergePicWithAbove === true stays with the row above
+  // 2) Contiguous rows sharing the same packId stay together (e.g. G + P + I added together)
+  // 3) Infant ('I') row immediately following a merged G+P pair (2-row span ending in 'P') stays with that colorway pack
+  function computePackSpans(items) {
+    if (!items.length) return [];
+    const packs = [];
+    let start = 0;
+    for (let i = 1; i < items.length; i++) {
+      const prev = items[i - 1];
+      const cur = items[i];
+      const samePackId = Boolean(cur.packId && prev.packId && cur.packId === prev.packId);
+      const mergedPic = Boolean(cur.mergePicWithAbove);
+      const infantCompletesGP =
+        cur.gender === 'I' &&
+        prev.gender === 'P' &&
+        (i - 1 > start || Boolean(prev.mergePicWithAbove)) &&
+        items[start]?.gender === 'G';
+      if (mergedPic || samePackId || infantCompletesGP) {
+        continue;
+      }
+      packs.push({ startIdx: start, endIdx: i - 1 });
+      start = i;
+    }
+    packs.push({ startIdx: start, endIdx: items.length - 1 });
+    return packs;
+  }
+
+  // Returns [[start,end),...] page ranges; a pack is NEVER split across different pages.
   function computePageRanges(items) {
     const max = Math.max(1, Number(printCfg.rows) || 6);
-    const spans = window.computePictureSpans(items);
+    const packs = computePackSpans(items);
     const ranges = [];
     let start = 0, cur = 0;
-    spans.forEach(sp => {
-      const len = sp.endIdx - sp.startIdx + 1;
-      if (cur > 0 && cur + len > max) { ranges.push([start, sp.startIdx]); start = sp.startIdx; cur = 0; }
+    packs.forEach(pk => {
+      const len = pk.endIdx - pk.startIdx + 1;
+      if (cur > 0 && cur + len > max) {
+        ranges.push([start, pk.startIdx]);
+        start = pk.startIdx;
+        cur = 0;
+      }
       cur += len;
     });
     if (items.length > start) ranges.push([start, items.length]);
     return ranges;
   }
 
-  // Direct A4 Landscape Print (6 items per page with repeated PWI header)
+  // Direct A4 Landscape Print (pack-aware pagination + auto-fit to 1 exact A4 sheet per page)
   function buildPrintPagesForActiveSheet() {
     const container = document.getElementById('print-exact-container');
     const sh = getActiveSheet();
@@ -3439,122 +3491,161 @@
     const dens = PRINT_DENSITY[printCfg.density] || PRINT_DENSITY.normal;
     for (const [start, endIdx] of computePageRanges(items)) {
       const pageItems = items.slice(start, endIdx);
-      // Re-compute spans clipped to this 6-item A4 page
+      // Re-compute picture spans clipped to this page
       const localItems = pageItems.map((it, idx) => ({
         ...it,
         mergePicWithAbove: idx === 0 ? false : it.mergePicWithAbove
       }));
-      const localSpans = window.computePictureSpans(localItems);
+      const localPicSpans = window.computePictureSpans(localItems);
       const spanMap = new Map();
       const covered = new Set();
-      localSpans.forEach(sp => {
+      localPicSpans.forEach(sp => {
         spanMap.set(sp.startIdx, sp);
         for (let k = sp.startIdx + 1; k <= sp.endIdx; k++) covered.add(k);
       });
 
-      const rowsHtml = localItems.map((it, localIdx) => {
-        const globalNo = start + localIdx + 1;
-        let picTd = '';
-        if (!covered.has(localIdx)) {
-          const sp = spanMap.get(localIdx);
-          const rSpan = (sp.endIdx - sp.startIdx + 1) * 3;
-          let colorSrc = it.pictureColor;
-          let picSrc = it.picture;
-          if (!picSrc || !colorSrc) {
-            for (let scan = start + localIdx; scan >= 0; scan--) {
-              if (!colorSrc && items[scan]?.pictureColor) colorSrc = items[scan].pictureColor;
-              if (!picSrc && items[scan]?.picture) picSrc = items[scan].picture;
-              if ((colorSrc && picSrc) || !items[scan]?.mergePicWithAbove) break;
+      // Group each unbreakable picture-span / item into its own <tbody class="print-pack-tbody">
+      // so break-inside: avoid is respected by Chrome print engine.
+      const tbodiesHtml = localPicSpans.map(sp => {
+        let chunkRows = '';
+        for (let localIdx = sp.startIdx; localIdx <= sp.endIdx; localIdx++) {
+          const it = localItems[localIdx];
+          const globalNo = start + localIdx + 1;
+          let picTd = '';
+          if (!covered.has(localIdx)) {
+            const spanLen = sp.endIdx - sp.startIdx + 1;
+            const rSpan = spanLen * 3;
+            let colorSrc = it.pictureColor;
+            let picSrc = it.picture;
+            if (!picSrc || !colorSrc) {
+              for (let scan = start + localIdx; scan >= 0; scan--) {
+                if (!colorSrc && items[scan]?.pictureColor) colorSrc = items[scan].pictureColor;
+                if (!picSrc && items[scan]?.picture) picSrc = items[scan].picture;
+                if ((colorSrc && picSrc) || !items[scan]?.mergePicWithAbove) break;
+              }
             }
+            // Convert pt row heights to px (1pt ≈ 1.333px) so images never push cell taller than its row budget
+            const cellBudgetPx = Math.round(spanLen * (dens[0] + dens[1] + dens[2]) * 1.33);
+            const swatchMaxPx = Math.min(24, Math.max(16, Math.round(cellBudgetPx * 0.24)));
+            const logoMaxPx = colorSrc ? Math.max(28, cellBudgetPx - swatchMaxPx - 6) : Math.max(36, cellBudgetPx - 4);
+            const colorHtml = colorSrc
+              ? `<img src="${escHtml(colorSrc)}" style="max-width:96%;max-height:${swatchMaxPx}px;object-fit:contain;display:block;margin:0 auto 2px;" />`
+              : '';
+            const logoHtml = picSrc
+              ? `<img src="${escHtml(picSrc)}" style="max-width:96%;max-height:${logoMaxPx}px;object-fit:contain;display:block;margin:0 auto;" />`
+              : '';
+            picTd = `<td rowspan="${rSpan}" style="text-align:center;padding:1px 2px;">${colorHtml}${logoHtml}</td>`;
           }
-          const spanH = (sp.endIdx - sp.startIdx + 1) * (dens[0] + dens[1] + dens[2] + 6);
-          const colorHtml = colorSrc ? `<img src="${escHtml(colorSrc)}" style="max-width:98%;max-height:26px;object-fit:contain;display:block;margin:0 auto 2px;" />` : '';
-          const logoHtml = picSrc ? `<img src="${escHtml(picSrc)}" style="max-width:98%;max-height:${colorSrc ? Math.max(40, spanH - 30) : spanH}px;object-fit:contain;display:block;margin:0 auto;" />` : '';
-          picTd = `<td rowspan="${rSpan}" style="text-align:center;">${colorHtml}${logoHtml}</td>`;
-        }
 
-        return `
-          <tr>
-            <td rowspan="3" style="text-align:center;">${globalNo}</td>
-            <td style="height:${dens[0]}pt;">${escHtml(it.coverDesc)}</td>
-            <td rowspan="3" style="text-align:center;font-size:9pt;">${escHtml(it.art)}</td>
-            <td style="text-align:center;">${escHtml(it.coverColor)}</td>
-            <td></td>
-            <td rowspan="3" style="text-align:center;font-size:9pt;">${escHtml(it.gender)}</td>
-            <td rowspan="3" style="text-align:center;font-size:9pt;">${escHtml(it.size)}</td>
-            <td rowspan="3" style="text-align:center;font-weight:700;font-size:9pt;">${escHtml(it.qty)}</td>
-            <td rowspan="3" style="text-align:center;font-weight:700;">${escHtml(it.unit)}</td>
-            <td style="text-align:center;">${escHtml(it.coverSupplier)}</td>
-            <td style="text-align:center;">SOCKLINER COVER</td>
-            <td rowspan="3" style="text-align:center;">${escHtml(it.stage)}</td>
-            <td style="text-align:center;white-space:pre-line;">${escHtml(it.coverRemark)}</td>
-            ${picTd}
-          </tr>
-          <tr>
-            <td style="height:${dens[1]}pt;"></td>
-            <td></td>
-            <td></td>
-            <td></td>
-            <td rowspan="2" style="text-align:center;">INSERT</td>
-            <td style="text-align:center;font-size:6.5pt;font-weight:700;">${sh.showProcessInMidRow ? escHtml(`PROCESS: ${it.process}`) : ''}</td>
-          </tr>
-          <tr>
-            <td style="height:${dens[2]}pt;">${escHtml(it.insertDesc)}</td>
-            <td style="text-align:center;">${escHtml(it.insertColor)}</td>
-            <td style="text-align:center;font-weight:700;font-size:8.5pt;">${escHtml(it.thickness)}</td>
-            <td style="text-align:center;">${escHtml(it.insertSupplier)}</td>
-            <td style="text-align:center;">${escHtml(it.insertRemark)}</td>
-          </tr>
-        `;
+          chunkRows += `
+            <tr>
+              <td rowspan="3" style="text-align:center;">${globalNo}</td>
+              <td style="height:${dens[0]}pt;">${escHtml(it.coverDesc)}</td>
+              <td rowspan="3" style="text-align:center;font-size:8.5pt;">${escHtml(it.art)}</td>
+              <td style="text-align:center;">${escHtml(it.coverColor)}</td>
+              <td></td>
+              <td rowspan="3" style="text-align:center;font-size:8.5pt;">${escHtml(it.gender)}</td>
+              <td rowspan="3" style="text-align:center;font-size:8.5pt;">${escHtml(it.size)}</td>
+              <td rowspan="3" style="text-align:center;font-weight:700;font-size:8.5pt;">${escHtml(it.qty)}</td>
+              <td rowspan="3" style="text-align:center;font-weight:700;">${escHtml(it.unit)}</td>
+              <td style="text-align:center;">${escHtml(it.coverSupplier)}</td>
+              <td style="text-align:center;">SOCKLINER COVER</td>
+              <td rowspan="3" style="text-align:center;">${escHtml(it.stage)}</td>
+              <td style="text-align:center;white-space:pre-line;line-height:1.15;">${escHtml(it.coverRemark)}</td>
+              ${picTd}
+            </tr>
+            <tr>
+              <td style="height:${dens[1]}pt;"></td>
+              <td></td>
+              <td></td>
+              <td></td>
+              <td rowspan="2" style="text-align:center;">INSERT</td>
+              <td style="text-align:center;font-size:6.2pt;font-weight:700;">${sh.showProcessInMidRow ? escHtml(`PROCESS: ${it.process}`) : ''}</td>
+            </tr>
+            <tr>
+              <td style="height:${dens[2]}pt;">${escHtml(it.insertDesc)}</td>
+              <td style="text-align:center;">${escHtml(it.insertColor)}</td>
+              <td style="text-align:center;font-weight:700;font-size:8pt;">${escHtml(it.thickness)}</td>
+              <td style="text-align:center;">${escHtml(it.insertSupplier)}</td>
+              <td style="text-align:center;line-height:1.15;">${escHtml(it.insertRemark)}</td>
+            </tr>
+          `;
+        }
+        return `<tbody class="print-pack-tbody">${chunkRows}</tbody>`;
       }).join('');
 
       const pageEl = document.createElement('div');
       pageEl.className = 'print-a4-page density-' + printCfg.density;
       pageEl.innerHTML = `
-        <div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:4px;">
-          <img src="${window.PWI_LOGO_DATA_URL}" style="width:74px;height:60px;object-fit:contain;" />
-          <div style="font-family:Arial,sans-serif;line-height:1.22;">
-            <div style="font-size:9.5pt;font-weight:700;">${escHtml(h.companyName)}</div>
-            <div style="font-size:7.5pt;font-weight:700;">${escHtml(h.companyAddr1)}</div>
-            <div style="font-size:7.5pt;font-weight:700;">${escHtml(h.companyAddr2)}</div>
-            <div style="font-size:7.5pt;font-weight:700;">${escHtml(h.companyTel)}</div>
+        <div class="print-a4-inner">
+          <div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:3px;">
+            <img src="${window.PWI_LOGO_DATA_URL}" style="width:68px;height:52px;object-fit:contain;" />
+            <div style="font-family:Arial,sans-serif;line-height:1.18;">
+              <div style="font-size:9pt;font-weight:700;">${escHtml(h.companyName)}</div>
+              <div style="font-size:7.2pt;font-weight:700;">${escHtml(h.companyAddr1)}</div>
+              <div style="font-size:7.2pt;font-weight:700;">${escHtml(h.companyAddr2)}</div>
+              <div style="font-size:7.2pt;font-weight:700;">${escHtml(h.companyTel)}</div>
+            </div>
           </div>
+          <div style="display:grid;grid-template-columns:220px 175px 1fr;gap:8px;align-items:end;margin-bottom:4px;font-size:8pt;font-weight:700;line-height:1.2;">
+            <div>
+              <div>DATE : ${escHtml(formatDisplayDate(h.date))}</div>
+              <div>Request By : ${escHtml(h.requestBy)}</div>
+              <div>MODEL : ${escHtml(h.model)}</div>
+            </div>
+            <div>
+              <div>STAGE : ${escHtml(h.stage)}</div>
+              <div>SEASON : ${escHtml(h.season)}</div>
+              <div>&nbsp;</div>
+            </div>
+            <div>
+              <div style="font-size:9pt;">${escHtml(h.department)}</div>
+              <div style="font-size:11pt;color:#ff0000;">XFD : ${escHtml(formatDisplayDate(h.xfd))}</div>
+            </div>
+          </div>
+          <table class="print-spp-table">
+            <colgroup>
+              <col style="width:2.5%;"/><col style="width:13.2%;"/><col style="width:7.2%;"/><col style="width:9.0%;"/>
+              <col style="width:5.4%;"/><col style="width:4.3%;"/><col style="width:3.9%;"/><col style="width:3.2%;"/>
+              <col style="width:3.1%;"/><col style="width:6.4%;"/><col style="width:5.8%;"/><col style="width:4.5%;"/>
+              <col style="width:16.5%;"/><col style="width:15.0%;"/>
+            </colgroup>
+            <thead>
+              <tr>
+                <th>NO</th><th>DESCRIPTION</th><th>ART#</th><th>COLOR</th><th>THICKNESS</th>
+                <th>GENDER</th><th>SIZE</th><th>QTY</th><th>UNIT</th><th>SUPPLIER</th>
+                <th>Component</th><th>STAGE</th><th>Remark</th><th>Picture</th>
+              </tr>
+            </thead>
+            ${tbodiesHtml}
+          </table>
         </div>
-        <div style="display:grid;grid-template-columns:230px 180px 1fr;gap:8px;align-items:end;margin-bottom:5px;font-size:8.5pt;font-weight:700;">
-          <div>
-            <div>DATE : ${escHtml(formatDisplayDate(h.date))}</div>
-            <div>Request By : ${escHtml(h.requestBy)}</div>
-            <div>MODEL : ${escHtml(h.model)}</div>
-          </div>
-          <div>
-            <div>STAGE : ${escHtml(h.stage)}</div>
-            <div>SEASON : ${escHtml(h.season)}</div>
-            <div>&nbsp;</div>
-          </div>
-          <div>
-            <div style="font-size:9.5pt;">${escHtml(h.department)}</div>
-            <div style="font-size:12pt;color:#ff0000;">XFD : ${escHtml(formatDisplayDate(h.xfd))}</div>
-          </div>
-        </div>
-        <table class="print-spp-table">
-          <colgroup>
-            <col style="width:2.6%;"/><col style="width:13.5%;"/><col style="width:7.2%;"/><col style="width:9.2%;"/>
-            <col style="width:4.8%;"/><col style="width:3.6%;"/><col style="width:4.2%;"/><col style="width:3.4%;"/>
-            <col style="width:3.2%;"/><col style="width:6.6%;"/><col style="width:5.6%;"/><col style="width:4.6%;"/>
-            <col style="width:16.5%;"/><col style="width:15%;"/>
-          </colgroup>
-          <thead>
-            <tr>
-              <th>NO</th><th>DESCRIPTION</th><th>ART#</th><th>COLOR</th><th>THICKNESS</th>
-              <th>GENDER</th><th>SIZE</th><th>QTY</th><th>UNIT</th><th>SUPPLIER</th>
-              <th>Component</th><th>STAGE</th><th>Remark</th><th>Picture</th>
-            </tr>
-          </thead>
-          <tbody>${rowsHtml}</tbody>
-        </table>
       `;
       container.appendChild(pageEl);
     }
+
+    // Measure each logical page at A4 Landscape printable width (283mm ≈ 1070px) and auto-fit height
+    // so that even 6–12 rows or long multi-line Remarks NEVER spill onto an unheaded overflow page,
+    // while keeping full 100% horizontal page width!
+    // Safe printable height for A4 Landscape even when Chrome's "Headers and footers" is checked (~180mm ≈ 680px).
+    const SAFE_A4_HEIGHT_PX = 682;
+    const SAFE_A4_WIDTH_PX = 1068;
+    const prevCss = container.style.cssText;
+    container.style.cssText = `display:block !important;position:fixed;left:-9999px;top:0;width:${SAFE_A4_WIDTH_PX}px;visibility:hidden;`;
+    Array.from(container.querySelectorAll('.print-a4-inner')).forEach(inner => {
+      const naturalH = inner.scrollHeight;
+      if (naturalH > SAFE_A4_HEIGHT_PX) {
+        const scale = Math.max(0.55, Number((SAFE_A4_HEIGHT_PX / naturalH).toFixed(4)));
+        // Expand logical width by 1/scale before scaling uniformly so rendered width remains 100% of A4 page!
+        inner.style.width = `${(100 / scale).toFixed(3)}%`;
+        inner.style.transformOrigin = 'top left';
+        inner.style.transform = `scale(${scale})`;
+        // Collapse layout box height to scaled height so it never triggers an extra blank/overflow print page
+        inner.parentElement.style.height = `${Math.ceil(naturalH * scale)}px`;
+        inner.parentElement.style.overflow = 'hidden';
+      }
+    });
+    container.style.cssText = prevCss;
   }
 
   const rowsSel = document.getElementById('printRowsSel');

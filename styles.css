@@ -1509,10 +1509,38 @@ button, input, select, textarea {
   display: none;
 }
 
+/* Shared Print Table Typography (used both in @media print AND off-screen auto-fit measurement) */
+.print-a4-page {
+  width: 100%;
+  font-family: var(--font-excel);
+  color: #000000;
+}
+
+.print-spp-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 7pt;
+}
+
+.print-spp-table th,
+.print-spp-table td {
+  border: 0.6pt solid #000000;
+  padding: 1.5px 3px;
+  vertical-align: middle;
+  word-break: break-word;
+}
+
+.print-spp-table thead th {
+  background: #c0c0c0 !important;
+  font-weight: 700;
+  text-align: center;
+}
+
 @media print {
   @page {
     size: A4 landscape;
-    margin: 7mm 7mm 7mm 7mm;
+    margin: 6mm 7mm 6mm 7mm;
   }
 
   html, body {
@@ -1534,11 +1562,10 @@ button, input, select, textarea {
   }
 
   .print-a4-page {
-    width: 100%;
     page-break-after: always;
     break-after: page;
-    font-family: var(--font-excel);
-    color: #000000;
+    page-break-inside: avoid;
+    break-inside: avoid;
   }
 
   .print-a4-page:last-child {
@@ -1546,27 +1573,11 @@ button, input, select, textarea {
     break-after: auto;
   }
 
-  .print-spp-table {
-    width: 100%;
-    border-collapse: collapse;
-    table-layout: fixed;
-    font-size: 7.2pt;
-  }
-
-  .print-spp-table th,
-  .print-spp-table td {
-    border: 0.6pt solid #000000;
-    padding: 2px 3px;
-    vertical-align: middle;
-    word-break: break-word;
-  }
-
-  .print-spp-table thead th {
-    background: #c0c0c0 !important;
-    font-weight: 700;
-    text-align: center;
+  .print-pack-tbody {
+    page-break-inside: avoid;
+    break-inside: avoid;
   }
 }
 
 .print-cfg { display:inline-flex; align-items:center; gap:4px; font-size:11px; color:#cbd5e1; }
-.print-cfg select { font-size:12px; padding:3px 4px; border-radius:6px; }
+.print-cfg select { font-size:12px; padding:3px 4px; border-radius:6px; background:#1e293b; color:#f8fafc; border:1px solid #334155; }
