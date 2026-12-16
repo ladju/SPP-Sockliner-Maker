@@ -508,7 +508,7 @@
       if (!found.some(s => s.code === code && s.name === cname)) {
         found.push({ name: cname, code, hex });
       }
-      if (found.length >= 3) break;
+      if (found.length >= 4) break;
     }
     if (!found.length) {
       for (const [kw, hex] of NAMED_SWATCH_HEX) {
@@ -548,14 +548,21 @@
       }
       name = name.replace(/^COLORO\s*:?\s*/i, '').trim() || 'LOGO COLOR';
       code = code.replace(/^COLORO\s*(?:REF\s*#?)?:?\s*/i, '').trim();
-      let fallbackHex = '#334155';
-      for (const [kw, h] of NAMED_SWATCH_HEX) {
-        if (name.includes(kw)) {
-          fallbackHex = h;
-          break;
+      const catMatch = (window.lookupColoroByCode && code ? window.lookupColoroByCode(code) : null)
+        || (window.lookupColoroByName && name ? window.lookupColoroByName(name) : null);
+      if (catMatch) {
+        if (!code) code = catMatch.code;
+        if (!name || name === 'LOGO COLOR') name = catMatch.name;
+      }
+      let fallbackHex = catMatch?.hex || (window.coloroCodeToHex && code ? window.coloroCodeToHex(code) : null) || '#334155';
+      if (fallbackHex === '#334155') {
+        for (const [kw, h] of NAMED_SWATCH_HEX) {
+          if (name.includes(kw)) {
+            fallbackHex = h;
+            break;
+          }
         }
       }
-      if (name === 'RASPBERRY') fallbackHex = '#d678ad';
       return { name, code, fallbackHex };
     }
 
@@ -1026,11 +1033,31 @@
     return String(base * mult);
   }
 
+  function splitLogoColorList(logoColor) {
+    const raw = String(logoColor || 'BLACK/145-17-00').trim().toUpperCase();
+    if (!raw) return ['BLACK/145-17-00'];
+    const parts = raw
+      .split(/[,;\n\r]+|\s+\+\s+|\s+AND\s+/i)
+      .map(s => s.trim())
+      .filter(Boolean);
+    return (parts.length ? parts : [raw]).slice(0, 4);
+  }
+
   function formatCoverRemarkFromRule(genderRule, logoColor, processOverride) {
     const proc = processOverride || genderRule?.process || 'Screen Print';
     let tpl = genderRule?.coverRemarkTpl || 'W/ {PROCESS} LOGO: {LOGO_COLOR} as design.\n15mm insert logo space from rear edge';
     const colorText = String(logoColor || 'BLACK/145-17-00').trim().toUpperCase();
-    tpl = tpl.replace(/\{LOGO_COLOR\}/gi, colorText).replace(/\{PROCESS\}/gi, proc.toUpperCase());
+    const colorList = splitLogoColorList(colorText);
+    const all1to4Text = colorList.join(', ');
+
+    tpl = tpl
+      .replace(/\{\s*LOGO_COLOR(?:[\s_-]?1[\s_-]?4)\s*\}/gi, all1to4Text)
+      .replace(/\{\s*LOGO_COLOR[\s_-]?([1-4])\s*\}/gi, (_, n) => {
+        const idx = Math.max(0, Math.min(colorList.length - 1, Number(n) - 1));
+        return colorList[idx] || colorText;
+      })
+      .replace(/\{LOGO_COLOR\}/gi, colorText)
+      .replace(/\{PROCESS\}/gi, proc.toUpperCase());
 
     // Adapt process header smoothly if process was explicitly switched to Sublimation or Digital Print
     if (/sublimation/i.test(proc) && /^W\/\s*(?:HEAT\s*TRANSFER|SCREEN\s*PRINT|DIGITAL\s*PRINT)/i.test(tpl)) {
@@ -1062,7 +1089,9 @@
       insertDesc: opts.insertDesc ?? rule.insertDesc,
       coverColor: opts.coverColor ?? rule.coverColor,
       insertColor: opts.insertColor ?? rule.insertColor,
+      coverThickness: opts.coverThickness ?? '',
       thickness: opts.thickness ?? (gRule?.thickness || '4mm'),
+      highlights: Array.isArray(opts.highlights) ? deepClone(opts.highlights) : [],
       gender: opts.gender ?? (gRule?.gender || 'G'),
       size: opts.size ?? (gRule?.defaultSize || '4M'),
       sizeIsCustom: Boolean(opts.sizeIsCustom),
@@ -1403,6 +1432,88 @@
     return g?.defaultSize || '';
   }
 
+
+  // --------------------------------------------------------------------------
+  // 3B. CELL WORD / PHRASE HIGHLIGHTING ENGINE
+  // --------------------------------------------------------------------------
+  const HL_COLOR_CLASSES = {
+    yellow: 'hl-mark-yellow',
+    cyan: 'hl-mark-cyan',
+    lime: 'hl-mark-lime',
+    pink: 'hl-mark-pink',
+    amber: 'hl-mark-amber'
+  };
+
+  function getItemHighlights(item, fieldName) {
+    const list = Array.isArray(item?.highlights) ? item.highlights : [];
+    return list.filter(h => h && h.field === fieldName && String(h.phrase || '').trim());
+  }
+
+  function renderHighlightedTextHtml(text, fieldHighlights) {
+    const raw = String(text ?? '');
+    if (!raw || !Array.isArray(fieldHighlights) || !fieldHighlights.length) {
+      return escHtml(raw);
+    }
+    const matches = [];
+    const lowerRaw = raw.toLowerCase();
+    for (const h of fieldHighlights) {
+      const needle = String(h.phrase || '').trim().toLowerCase();
+      if (!needle) continue;
+      let pos = 0;
+      while (pos < lowerRaw.length) {
+        const found = lowerRaw.indexOf(needle, pos);
+        if (found === -1) break;
+        matches.push({
+          start: found,
+          end: found + needle.length,
+          color: h.color || 'yellow'
+        });
+        pos = found + needle.length;
+      }
+    }
+    if (!matches.length) return escHtml(raw);
+
+    matches.sort((a, b) => (a.start - b.start) || (b.end - a.end));
+    const nonOverlapping = [];
+    let cursor = 0;
+    for (const m of matches) {
+      if (m.start >= cursor) {
+        nonOverlapping.push(m);
+        cursor = m.end;
+      }
+    }
+
+    let out = '';
+    let idx = 0;
+    for (const m of nonOverlapping) {
+      if (m.start > idx) {
+        out += escHtml(raw.slice(idx, m.start));
+      }
+      const cls = HL_COLOR_CLASSES[m.color] || 'hl-mark-yellow';
+      out += `<mark class="hl-mark ${cls}">${escHtml(raw.slice(m.start, m.end))}</mark>`;
+      idx = m.end;
+    }
+    if (idx < raw.length) {
+      out += escHtml(raw.slice(idx));
+    }
+    return out;
+  }
+
+  function buildCellHighlightBarHtml(item, idx, fieldName) {
+    const hList = getItemHighlights(item, fieldName);
+    const chips = hList.map(h => {
+      const cls = HL_COLOR_CLASSES[h.color] || 'hl-mark-yellow';
+      return `<span class="hl-chip-badge ${cls}" title="Highlighted: ${escHtml(h.phrase)}">${escHtml(h.phrase)}</span>`;
+    }).join('');
+    const activeClass = hList.length ? 'btn-subtle' : 'btn-light';
+    return `
+      <div class="hl-cell-bar">
+        ${chips}
+        <button type="button" class="btn ${activeClass} btn-xs" data-hl-open="${idx}" data-hl-field="${escHtml(fieldName)}" title="Highlight a specific word or phrase in this cell">✦ Highlight</button>
+      </div>
+    `;
+  }
+
   function renderLiveExcelPaper() {
     const paper = document.getElementById('liveExcelPaper');
     const sh = getActiveSheet();
@@ -1609,15 +1720,21 @@
                     </select>
                   </div>
                   <textarea class="cell-textarea cell-cover-desc" rows="2" data-field="coverDesc" data-idx="${idx}">${escHtml(item.coverDesc)}</textarea>
+                  ${buildCellHighlightBarHtml(item, idx, 'coverDesc')}
                 </div>
               </td>
               <td rowspan="3">
                 <input type="text" class="cell-edit cell-art" value="${escHtml(item.art)}" data-field="art" data-idx="${idx}" title="ART# — Prefix automatically sets Gender & Default Size" />
               </td>
               <td>
-                <input type="text" class="cell-edit cell-center" style="font-size:12.5px;" value="${escHtml(item.coverColor)}" data-field="coverColor" data-idx="${idx}" />
+                <div style="display:flex;flex-direction:column;height:100%;">
+                  <input type="text" class="cell-edit cell-center" style="font-size:12.5px;" value="${escHtml(item.coverColor)}" data-field="coverColor" data-idx="${idx}" />
+                  ${buildCellHighlightBarHtml(item, idx, 'coverColor')}
+                </div>
               </td>
-              <td></td>
+              <td>
+                <input type="text" class="cell-edit cell-thick" value="${escHtml(item.coverThickness || '')}" data-field="coverThickness" data-idx="${idx}" placeholder="—" title="Optional Cover Thickness (rarely used, editable)" />
+              </td>
               <td rowspan="3">
                 <input type="text" class="cell-edit cell-lg" value="${escHtml(item.gender)}" data-field="gender" data-idx="${idx}" title="Gender Code (e.g. G, P, I, M, W, U)" />
               </td>
@@ -1644,7 +1761,10 @@
                 <input type="text" class="cell-edit cell-center" style="font-size:13px;" value="${escHtml(item.stage)}" data-field="stage" data-idx="${idx}" />
               </td>
               <td colspan="2">
-                <textarea class="cell-textarea cell-remark" rows="3" data-field="coverRemark" data-idx="${idx}">${escHtml(item.coverRemark)}</textarea>
+                <div style="display:flex;flex-direction:column;height:100%;">
+                  <textarea class="cell-textarea cell-remark" rows="3" data-field="coverRemark" data-idx="${idx}">${escHtml(item.coverRemark)}</textarea>
+                  ${buildCellHighlightBarHtml(item, idx, 'coverRemark')}
+                </div>
               </td>
               ${picCellHtml}
             </tr>
@@ -1682,10 +1802,14 @@
                     </select>
                   </div>
                   <textarea class="cell-textarea cell-insert-desc" rows="2" data-field="insertDesc" data-idx="${idx}">${escHtml(item.insertDesc)}</textarea>
+                  ${buildCellHighlightBarHtml(item, idx, 'insertDesc')}
                 </div>
               </td>
               <td>
-                <textarea class="cell-textarea cell-remark" rows="2" style="min-height:48px;" data-field="insertColor" data-idx="${idx}">${escHtml(item.insertColor)}</textarea>
+                <div style="display:flex;flex-direction:column;height:100%;">
+                  <textarea class="cell-textarea cell-remark" rows="2" style="min-height:48px;" data-field="insertColor" data-idx="${idx}">${escHtml(item.insertColor)}</textarea>
+                  ${buildCellHighlightBarHtml(item, idx, 'insertColor')}
+                </div>
               </td>
               <td>
                 <input type="text" class="cell-edit cell-thick" value="${escHtml(item.thickness)}" data-field="thickness" data-idx="${idx}" />
@@ -1697,7 +1821,10 @@
                 </div>
               </td>
               <td colspan="2">
-                <textarea class="cell-textarea cell-remark" rows="2" style="min-height:48px;" data-field="insertRemark" data-idx="${idx}">${escHtml(item.insertRemark)}</textarea>
+                <div style="display:flex;flex-direction:column;height:100%;">
+                  <textarea class="cell-textarea cell-remark" rows="2" style="min-height:48px;" data-field="insertRemark" data-idx="${idx}">${escHtml(item.insertRemark)}</textarea>
+                  ${buildCellHighlightBarHtml(item, idx, 'insertRemark')}
+                </div>
               </td>
             </tr>
           </tbody>
@@ -1798,7 +1925,21 @@
   function renderAll() {
     renderWorkbookTabsAndControls();
     renderLiveExcelPaper();
+    markUnsavedIfHasItems();
   }
+
+  // ---- Unsaved-work warning (export is the only "save"; nothing persists across reload) ----
+  let hasUnexportedWork = false;
+  function markUnsavedIfHasItems() {
+    const totalItems = appState.sheets.reduce((s, sh) => s + (sh.items?.length || 0), 0);
+    hasUnexportedWork = totalItems > 0;
+  }
+  window.addEventListener('beforeunload', (e) => {
+    if (!hasUnexportedWork) return;
+    e.preventDefault();
+    e.returnValue = '';
+    return '';
+  });
 
   // --------------------------------------------------------------------------
   // 5. LIVE INLINE CELL EDITING & AUTOMATIC MODEL RULE FORMATTING
@@ -2099,6 +2240,15 @@
       return;
     }
 
+    const hlOpenBtn = e.target.closest('[data-hl-open]');
+    if (hlOpenBtn) {
+      e.stopPropagation();
+      const idx = Number(hlOpenBtn.dataset.hlOpen);
+      const fieldName = hlOpenBtn.dataset.hlField || 'coverRemark';
+      openWordHighlightPopover(hlOpenBtn, idx, fieldName);
+      return;
+    }
+
     const pickSup = e.target.closest('[data-pick-sup]');
     if (pickSup) {
       e.stopPropagation();
@@ -2145,18 +2295,51 @@
       return;
     }
 
-    // Slot is 'picture' (Logo / Sockliner) -> auto-extract dominant hex & build Coloro Swatch Banner
+    // If the pasted/dropped image is a full techpack diagram (with "INSERT" header / "HEAT TRANSFER:" / Coloro bar),
+    // cleanly crop ONLY the sockliner heel contour + logo for the 2nd Picture slot!
+    let croppedSwatchHex = null;
+    if (window.cropTechpackImageRegions) {
+      const cropped = await window.cropTechpackImageRegions(dataUrl);
+      if (cropped.socklinerCropDataUrl) {
+        item.picture = cropped.socklinerCropDataUrl;
+      }
+      if (cropped.swatchHex) {
+        croppedSwatchHex = cropped.swatchHex;
+      }
+    }
+
+    // Slot is 'picture' (Logo / Sockliner) -> auto-extract dominant hex & build crisp Coloro Swatch Banner
     // unless user uploaded a raw custom image into pictureColor
     if (!item.swatchMeta?.customImage) {
-      const detectedHex = await extractDominantLogoHexFromDataUrl(dataUrl);
-      const parsed = parseLogoColorwayText(item.logoColorInput, item.coverRemark);
-      const name = item.swatchMeta?.name || parsed.name;
-      const code = item.swatchMeta?.code !== undefined ? item.swatchMeta.code : parsed.code;
-      const hex = normalizeHexColor(detectedHex || item.swatchMeta?.hex || parsed.fallbackHex, parsed.fallbackHex);
+      const detectedHex = croppedSwatchHex || await extractDominantLogoHexFromDataUrl(item.picture);
+      const rawInp = String(item.logoColorInput || '').trim().toUpperCase();
+      const hasExplicitColorway = Boolean(rawInp) && rawInp !== 'BLACK/145-17-00' && rawInp !== 'PRIMARY LOGO';
+      const nearestColoro = (!hasExplicitColorway && detectedHex && window.lookupNearestColoroByHex)
+        ? window.lookupNearestColoroByHex(detectedHex)
+        : null;
+
+      let name, code, hex;
+      if (hasExplicitColorway) {
+        const parsed = parseLogoColorwayText(item.logoColorInput, item.coverRemark);
+        name = item.swatchMeta?.name || parsed.name;
+        code = item.swatchMeta?.code !== undefined ? item.swatchMeta.code : parsed.code;
+        hex = normalizeHexColor(detectedHex || item.swatchMeta?.hex || parsed.fallbackHex, parsed.fallbackHex);
+      } else if (nearestColoro) {
+        name = nearestColoro.name;
+        code = nearestColoro.code;
+        hex = normalizeHexColor(detectedHex || nearestColoro.hex, nearestColoro.hex);
+        item.logoColorInput = `${name}/${code}`;
+      } else {
+        const parsed = parseLogoColorwayText(item.logoColorInput, item.coverRemark);
+        name = item.swatchMeta?.name || parsed.name;
+        code = item.swatchMeta?.code !== undefined ? item.swatchMeta.code : parsed.code;
+        hex = normalizeHexColor(detectedHex || item.swatchMeta?.hex || parsed.fallbackHex, parsed.fallbackHex);
+      }
+
       item.swatchMeta = { name, code, hex, autoGenerated: true };
       item.pictureColor = generateColorSwatchBannerDataUrl({ name, code, hex });
       renderLiveExcelPaper();
-      showToast(`${actionVerb} Logo & auto-colored "${name}" (${hex.toUpperCase()}) on Row #${idx + 1}!`, 'success');
+      showToast(`${actionVerb} Logo & matched "${name}" (${code || hex.toUpperCase()}) on Row #${idx + 1}!`, 'success');
       return;
     }
 
@@ -2494,11 +2677,26 @@
   const stagedBatchArtwork = {
     logoDataUrl: null,
     detectedHex: null,
+    detectedColoro: null,
     manualHex: null
   };
 
-  function getActiveStagedSwatchSpec(defaultColorway = 'TEAM RED/010-35-35') {
+  function getActiveStagedSwatchSpec(defaultColorway = 'RASPBERRY/147-64-24') {
     const rawInput = document.getElementById('batchLogoColorInput')?.value.trim() || '';
+    if (!rawInput && stagedBatchArtwork.detectedColoro) {
+      const dc = stagedBatchArtwork.detectedColoro;
+      const hex = normalizeHexColor(
+        stagedBatchArtwork.manualHex || stagedBatchArtwork.detectedHex || dc.hex,
+        dc.hex
+      );
+      return {
+        name: dc.name,
+        code: dc.code,
+        hex,
+        hasExplicitInput: false,
+        hasStagedLogo: Boolean(stagedBatchArtwork.logoDataUrl)
+      };
+    }
     const parsed = parseLogoColorwayText(rawInput || defaultColorway);
     const hex = normalizeHexColor(
       stagedBatchArtwork.manualHex || stagedBatchArtwork.detectedHex || parsed.fallbackHex,
@@ -2515,14 +2713,12 @@
 
   function refreshBatchArtworkPreviewUI() {
     const spec = getActiveStagedSwatchSpec('RASPBERRY/147-64-24');
-    const hexInp = document.getElementById('batchSwatchHexInput');
     const hexLbl = document.getElementById('batchSwatchHexLabel');
     const swImg = document.getElementById('batchSwatchPreviewImg');
     const emptyHint = document.getElementById('batchLogoEmptyHint');
     const prevWrap = document.getElementById('batchLogoPreviewWrap');
     const prevImg = document.getElementById('batchLogoPreviewImg');
 
-    if (hexInp) hexInp.value = spec.hex;
     if (hexLbl) hexLbl.textContent = spec.hex.toUpperCase();
     if (swImg) swImg.src = generateColorSwatchBannerDataUrl(spec);
 
@@ -2538,18 +2734,41 @@
   }
 
   async function setStagedBatchLogo(dataUrl) {
-    stagedBatchArtwork.logoDataUrl = dataUrl || null;
-    stagedBatchArtwork.manualHex = null;
-    if (dataUrl) {
-      const hex = await extractDominantLogoHexFromDataUrl(dataUrl);
-      stagedBatchArtwork.detectedHex = hex;
-      refreshBatchArtworkPreviewUI();
-      const spec = getActiveStagedSwatchSpec('RASPBERRY/147-64-24');
-      showToast(`Logo staged — auto-detected swatch color ${spec.hex.toUpperCase()} for "${spec.name}"`, 'success');
-    } else {
+    if (!dataUrl) {
+      stagedBatchArtwork.coloroCropDataUrl = null;
+      stagedBatchArtwork.logoDataUrl = null;
       stagedBatchArtwork.detectedHex = null;
+      stagedBatchArtwork.detectedColoro = null;
+      stagedBatchArtwork.manualHex = null;
       refreshBatchArtworkPreviewUI();
+      return;
     }
+
+    stagedBatchArtwork.manualHex = null;
+    stagedBatchArtwork.coloroCropDataUrl = null;
+    let finalLogoUrl = dataUrl;
+    let croppedSwatchHex = null;
+
+    if (window.cropTechpackImageRegions) {
+      const cropped = await window.cropTechpackImageRegions(dataUrl);
+      if (cropped.socklinerCropDataUrl) {
+        finalLogoUrl = cropped.socklinerCropDataUrl;
+      }
+      if (cropped.swatchHex) {
+        croppedSwatchHex = cropped.swatchHex;
+      }
+    }
+
+    stagedBatchArtwork.logoDataUrl = finalLogoUrl;
+    const hex = croppedSwatchHex || await extractDominantLogoHexFromDataUrl(finalLogoUrl);
+    stagedBatchArtwork.detectedHex = hex;
+    stagedBatchArtwork.detectedColoro = (hex && window.lookupNearestColoroByHex)
+      ? window.lookupNearestColoroByHex(hex)
+      : null;
+
+    refreshBatchArtworkPreviewUI();
+    const spec = getActiveStagedSwatchSpec('RASPBERRY/147-64-24');
+    showToast(`Logo staged — matched "${spec.name}" (${spec.code || spec.hex.toUpperCase()})`, 'success');
   }
 
   (function initBatchArtworkStagingEvents() {
@@ -2558,8 +2777,7 @@
     const upBtn = document.getElementById('batchLogoUploadBtn');
     const clrBtn = document.getElementById('batchLogoClearBtn');
     const colorTextInp = document.getElementById('batchLogoColorInput');
-    const hexInp = document.getElementById('batchSwatchHexInput');
-
+    
     if (colorTextInp) {
       colorTextInp.addEventListener('input', () => {
         // When typing colorway name without a staged image or manual hex override, let named fallback update
@@ -2570,13 +2788,6 @@
           e.preventDefault();
           document.getElementById('generateBatchRowsBtn').click();
         }
-      });
-    }
-
-    if (hexInp) {
-      hexInp.addEventListener('input', () => {
-        stagedBatchArtwork.manualHex = normalizeHexColor(hexInp.value);
-        refreshBatchArtworkPreviewUI();
       });
     }
 
@@ -2646,15 +2857,17 @@
   // Assign 1st Picture (Auto Color Swatch) & 2nd Picture (Staged Logo or Auto Sketch) to lead pack rows
   function populateGeneratedItemsArtwork(itemsList, fallbackColorway, rule, sh) {
     const spec = getActiveStagedSwatchSpec(fallbackColorway);
-    const shouldAttachAutoSwatch = spec.hasStagedLogo || spec.hasExplicitInput || Boolean(stagedBatchArtwork.manualHex);
+    const shouldAttachAutoSwatch = Boolean(stagedBatchArtwork.coloroCropDataUrl) || spec.hasStagedLogo || spec.hasExplicitInput || Boolean(stagedBatchArtwork.manualHex);
     const swatchDataUrl = shouldAttachAutoSwatch
-      ? generateColorSwatchBannerDataUrl(spec)
+      ? (stagedBatchArtwork.coloroCropDataUrl || generateColorSwatchBannerDataUrl(spec))
       : null;
 
     itemsList.forEach(it => {
       if (!it.mergePicWithAbove) {
         if (shouldAttachAutoSwatch) {
-          it.swatchMeta = { name: spec.name, code: spec.code, hex: spec.hex, autoGenerated: true };
+          it.swatchMeta = stagedBatchArtwork.coloroCropDataUrl
+            ? { name: spec.name, code: spec.code, hex: spec.hex, croppedFromTechpack: true, customImage: true }
+            : { name: spec.name, code: spec.code, hex: spec.hex, autoGenerated: true };
           it.pictureColor = swatchDataUrl;
         }
         if (stagedBatchArtwork.logoDataUrl) {
@@ -2733,8 +2946,24 @@
     const hexCol = document.getElementById('swEditHexColor');
     const hexTxt = document.getElementById('swEditHexText');
 
-    nameInp.addEventListener('input', updateSwatchPopoverPreview);
-    codeInp.addEventListener('input', updateSwatchPopoverPreview);
+    nameInp.addEventListener('input', () => {
+      const hit = window.lookupColoroByName ? window.lookupColoroByName(nameInp.value) : null;
+      if (hit) {
+        codeInp.value = hit.code;
+        hexCol.value = hit.hex;
+        hexTxt.value = hit.hex.toUpperCase();
+      }
+      updateSwatchPopoverPreview();
+    });
+    codeInp.addEventListener('input', () => {
+      const hit = window.lookupColoroByCode ? window.lookupColoroByCode(codeInp.value) : null;
+      if (hit) {
+        nameInp.value = hit.name;
+        hexCol.value = hit.hex;
+        hexTxt.value = hit.hex.toUpperCase();
+      }
+      updateSwatchPopoverPreview();
+    });
     hexCol.addEventListener('input', () => {
       hexTxt.value = hexCol.value.toUpperCase();
       updateSwatchPopoverPreview();
@@ -2796,12 +3025,160 @@
     });
   })();
 
+
+  // ---- Word / Phrase Highlight Popover Logic ----
+  let activeHlTarget = null;
+  let activeHlColor = 'yellow';
+
+  function closeWordHighlightPopover() {
+    document.getElementById('wordHighlightPopover')?.classList.add('hidden');
+    activeHlTarget = null;
+  }
+
+  function renderHighlightPopoverChips() {
+    const box = document.getElementById('hlExistingChips');
+    if (!box || !activeHlTarget) return;
+    const sh = getActiveSheet();
+    const item = sh?.items?.[activeHlTarget.idx];
+    const hList = getItemHighlights(item, activeHlTarget.field);
+    if (!hList.length) {
+      box.innerHTML = `<span style="font-size:10.5px;color:#64748b;">No highlights on this cell yet. Select text in the cell or type a word above.</span>`;
+      return;
+    }
+    box.innerHTML = hList.map((h, i) => {
+      const cls = HL_COLOR_CLASSES[h.color] || 'hl-mark-yellow';
+      return `
+        <span class="hl-chip-badge ${cls}">
+          <span>${escHtml(h.phrase)}</span>
+          <button type="button" data-rm-hl="${i}" style="border:none;background:none;cursor:pointer;font-weight:800;padding:0 2px;color:#0f172a;" title="Remove highlight">✕</button>
+        </span>
+      `;
+    }).join('');
+  }
+
+  function openWordHighlightPopover(anchorEl, idx, fieldName) {
+    const sh = getActiveSheet();
+    const item = sh?.items?.[idx];
+    if (!item) return;
+
+    closeSwatchEditorPopover();
+    closeSupplierPopover();
+    activeHlTarget = { idx, field: fieldName };
+
+    let selectedSubstr = '';
+    const tbody = anchorEl.closest('tbody');
+    const cellInput = tbody?.querySelector(`[data-field="${fieldName}"][data-idx="${idx}"]`);
+    if (cellInput && typeof cellInput.selectionStart === 'number' && cellInput.selectionEnd > cellInput.selectionStart) {
+      selectedSubstr = cellInput.value.slice(cellInput.selectionStart, cellInput.selectionEnd).trim();
+    }
+
+    const phraseInp = document.getElementById('hlPhraseInput');
+    phraseInp.value = selectedSubstr;
+    renderHighlightPopoverChips();
+
+    const pop = document.getElementById('wordHighlightPopover');
+    pop.classList.remove('hidden');
+
+    const rect = anchorEl.getBoundingClientRect();
+    const popW = pop.offsetWidth || 280;
+    const popH = pop.offsetHeight || 220;
+    const top = (window.innerHeight - rect.bottom < popH + 14)
+      ? Math.max(8, rect.top - popH - 6)
+      : rect.bottom + 6;
+    const left = Math.min(window.innerWidth - popW - 10, Math.max(8, rect.left - popW + 24));
+    pop.style.top = `${top}px`;
+    pop.style.left = `${left}px`;
+    phraseInp.focus();
+    phraseInp.select();
+  }
+
+  (function initWordHighlightPopoverEvents() {
+    const pop = document.getElementById('wordHighlightPopover');
+    if (!pop) return;
+
+    document.getElementById('hlPopCloseBtn').addEventListener('click', closeWordHighlightPopover);
+
+    document.getElementById('hlColorChoices').addEventListener('click', (e) => {
+      const dot = e.target.closest('[data-hl-color]');
+      if (!dot) return;
+      activeHlColor = dot.dataset.hlColor || 'yellow';
+      document.querySelectorAll('#hlColorChoices .hl-swatch-dot').forEach(d => {
+        d.classList.toggle('selected', d === dot);
+      });
+    });
+
+    document.getElementById('hlAddBtn').addEventListener('click', () => {
+      if (!activeHlTarget) return;
+      const phrase = document.getElementById('hlPhraseInput').value.trim();
+      if (!phrase) {
+        showToast('Enter or select a word/phrase to highlight.', 'warning');
+        return;
+      }
+      const sh = getActiveSheet();
+      const item = sh?.items?.[activeHlTarget.idx];
+      if (!item) return;
+      if (!Array.isArray(item.highlights)) item.highlights = [];
+      item.highlights = item.highlights.filter(
+        h => !(h.field === activeHlTarget.field && h.phrase.toLowerCase() === phrase.toLowerCase())
+      );
+      item.highlights.push({
+        field: activeHlTarget.field,
+        phrase,
+        color: activeHlColor
+      });
+      document.getElementById('hlPhraseInput').value = '';
+      renderHighlightPopoverChips();
+      renderLiveExcelPaper();
+      showToast(`Highlighted "${phrase}"`, 'success');
+    });
+
+    document.getElementById('hlPhraseInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('hlAddBtn').click();
+      }
+    });
+
+    document.getElementById('hlExistingChips').addEventListener('click', (e) => {
+      const rmBtn = e.target.closest('[data-rm-hl]');
+      if (!rmBtn || !activeHlTarget) return;
+      const rmIdx = Number(rmBtn.dataset.rmHl);
+      const sh = getActiveSheet();
+      const item = sh?.items?.[activeHlTarget.idx];
+      if (!item || !Array.isArray(item.highlights)) return;
+      const scoped = getItemHighlights(item, activeHlTarget.field);
+      const targetObj = scoped[rmIdx];
+      if (targetObj) {
+        item.highlights = item.highlights.filter(h => h !== targetObj);
+        renderHighlightPopoverChips();
+        renderLiveExcelPaper();
+      }
+    });
+
+    document.getElementById('hlClearAllBtn').addEventListener('click', () => {
+      if (!activeHlTarget) return;
+      const sh = getActiveSheet();
+      const item = sh?.items?.[activeHlTarget.idx];
+      if (!item || !Array.isArray(item.highlights)) return;
+      item.highlights = item.highlights.filter(h => h.field !== activeHlTarget.field);
+      renderHighlightPopoverChips();
+      renderLiveExcelPaper();
+      showToast('Cleared highlights for this cell', 'info');
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!pop.classList.contains('hidden') && !pop.contains(e.target) && !e.target.closest('[data-hl-open]')) {
+        closeWordHighlightPopover();
+      }
+    });
+  })();
+
   function addFullGenderPackToActiveSheet(silent = false) {
     const sh = getActiveSheet();
     const rule = getActiveSheetRule();
     if (!sh || !rule) return;
 
-    const logoColor = document.getElementById('batchLogoColorInput').value.trim() || 'TEAM RED/010-35-35';
+    const logoColor = document.getElementById('batchLogoColorInput').value.trim() || (stagedBatchArtwork.detectedColoro ? `${stagedBatchArtwork.detectedColoro.name}/${stagedBatchArtwork.detectedColoro.code}` : 'TEAM RED/010-35-35');
     const procOverride = document.getElementById('batchProcessSelect').value || '';
     const mergeChoice = document.getElementById('batchMergePicSelect').value;
     const mode = mergeChoice === 'rule' ? rule.picGroupMode : mergeChoice;
@@ -2842,7 +3219,7 @@
     const rule = getActiveSheetRule();
     if (!sh || !rule) return;
     const g0 = rule.genderRules?.[0];
-    const logoColor = document.getElementById('batchLogoColorInput').value.trim() || 'BLACK/145-17-00';
+    const logoColor = document.getElementById('batchLogoColorInput').value.trim() || (stagedBatchArtwork.detectedColoro ? `${stagedBatchArtwork.detectedColoro.name}/${stagedBatchArtwork.detectedColoro.code}` : 'BLACK/145-17-00');
     const item = createItemFromRule(rule, {
       art: '',
       gender: g0?.gender || 'G',
@@ -2878,7 +3255,7 @@
       return;
     }
 
-    const logoColor = document.getElementById('batchLogoColorInput').value.trim() || 'BLACK/145-17-00';
+    const logoColor = document.getElementById('batchLogoColorInput').value.trim() || (stagedBatchArtwork.detectedColoro ? `${stagedBatchArtwork.detectedColoro.name}/${stagedBatchArtwork.detectedColoro.code}` : 'BLACK/145-17-00');
     const procOverride = document.getElementById('batchProcessSelect').value || '';
     const mergeChoice = document.getElementById('batchMergePicSelect').value;
     const mode = mergeChoice === 'rule' ? rule.picGroupMode : mergeChoice;
@@ -2929,6 +3306,137 @@
     renderLiveExcelPaper();
     showToast(count ? `Generated ${count} sockliner schematic preview(s)` : 'All Picture cells already have artwork', 'info');
   });
+
+  
+  // --------------------------------------------------------------------------
+  // 7B. TECHPACK PDF AUTO-DETECTION & DIRECT SHEET INSERTION
+  // --------------------------------------------------------------------------
+  async function handleTechpackPdfFile(file) {
+    if (!file) return;
+    try {
+      showToast(`Scanning Techpack PDF "${file.name}"...`, 'info');
+      const parsed = await window.parseNewBalanceTechpackPdf(file);
+
+      let sh = getActiveSheet();
+      if (parsed.modelName) {
+        const normModel = parsed.modelName.toUpperCase();
+        const digits = (normModel.match(/\d{3,4}L?/) || [''])[0];
+        const matchedRule = appState.modelRules.find(r =>
+          r.name.toUpperCase() === normModel ||
+          (digits && r.name.toUpperCase().includes(digits) && (/KIDS/.test(normModel) === /KIDS/.test(r.name.toUpperCase())))
+        ) || appState.modelRules.find(r => digits && r.name.toUpperCase().includes(digits));
+
+        if (matchedRule && sh && sh.modelRuleId !== matchedRule.id) {
+          sh.modelRuleId = matchedRule.id;
+          sh.header.model = matchedRule.name;
+          sh.name = matchedRule.sheetTab || matchedRule.name;
+        } else if (!matchedRule && sh) {
+          sh.header.model = normModel;
+          sh.name = normModel.slice(0, 31);
+        }
+      }
+
+      const rule = getActiveSheetRule();
+
+      // Auto-register Cover material from Techpack PDF into Cover Presets if new
+      if (parsed.detectedCoverDesc) {
+        const covSup = ensureSupplierRegistered(parsed.detectedCoverSupplier || rule.coverSupplier);
+        if (!findMatchingPreset(appState.coverPresets, parsed.detectedCoverDesc, covSup)) {
+          appState.coverPresets.push({
+            id: 'cov_pdf_' + Date.now(),
+            description: parsed.detectedCoverDesc,
+            color: 'NO DYE',
+            supplier: covSup,
+            isBuiltIn: false
+          });
+          saveStoredJson(STORAGE_KEYS.COVER_PRESETS, appState.coverPresets);
+        }
+      }
+
+      if (parsed.stage && sh) {
+        if (!appState.stages.includes(parsed.stage)) {
+          appState.stages.push(parsed.stage);
+          saveStoredJson(STORAGE_KEYS.STAGES, appState.stages);
+        }
+        sh.header.stage = parsed.stage;
+      }
+      if (parsed.season && sh) {
+        sh.header.season = parsed.season;
+      }
+
+      const colorInp = document.getElementById('batchLogoColorInput');
+      if (parsed.socklinerColorway && colorInp) {
+        colorInp.value = parsed.socklinerColorway;
+      }
+      if (parsed.suggestedHex) {
+        stagedBatchArtwork.detectedHex = parsed.suggestedHex;
+        stagedBatchArtwork.manualHex = parsed.suggestedHex;
+      }
+      stagedBatchArtwork.coloroCropDataUrl = parsed.coloroSwatchDataUrl || null;
+      if (parsed.logoDataUrl) {
+        stagedBatchArtwork.logoDataUrl = parsed.logoDataUrl;
+        if (!parsed.suggestedHex) {
+          const sampled = await extractDominantLogoHexFromDataUrl(parsed.logoDataUrl);
+          if (sampled) stagedBatchArtwork.detectedHex = sampled;
+        }
+      }
+      refreshBatchArtworkPreviewUI();
+
+      const logoColor = parsed.socklinerColorway || colorInp?.value.trim() || 'BLACK/145-17-00';
+      const procOverride = parsed.detectedProcess || document.getElementById('batchProcessSelect')?.value || '';
+      const mergeChoice = document.getElementById('batchMergePicSelect')?.value || 'rule';
+      const mode = mergeChoice === 'rule' ? rule.picGroupMode : mergeChoice;
+
+      const batchPackId = 'pdf_pack_' + Date.now();
+      let generated = [];
+
+      if (parsed.articles && parsed.articles.length > 0) {
+        generated = parsed.articles.map(art => createItemFromRule(rule, {
+          art,
+          stage: sh.header.stage,
+          packId: batchPackId,
+          logoColor,
+          process: procOverride || undefined,
+          coverDesc: parsed.detectedCoverDesc || rule.coverDesc,
+          coverSupplier: parsed.detectedCoverSupplier || rule.coverSupplier,
+          autoSketch: false
+        }));
+      } else {
+        const modelDigits = (rule.name.match(/\d{3,4}/) || ['574'])[0];
+        const packNum = Math.floor((sh.items.length / Math.max(1, rule.genderRules.length)) + 1);
+        generated = (rule.genderRules || []).map(gr => {
+          const samplePrefix = (gr.prefixes && gr.prefixes[0]) ? gr.prefixes[0] : `${gr.gender}${modelDigits}`;
+          return createItemFromRule(rule, {
+            art: `${samplePrefix}${String(packNum).padStart(2, '0')}A`,
+            gender: gr.gender,
+            stage: sh.header.stage,
+            packId: batchPackId,
+            logoColor,
+            process: procOverride || gr.process || rule.defaultProcess,
+            coverDesc: parsed.detectedCoverDesc || rule.coverDesc,
+            coverSupplier: parsed.detectedCoverSupplier || rule.coverSupplier,
+            autoSketch: false
+          });
+        });
+      }
+
+      applyPackPictureGrouping(generated, mode);
+      populateGeneratedItemsArtwork(generated, logoColor, rule, sh);
+
+      sh.items.push(...generated);
+      setStagedBatchLogo(null);
+      renderAll();
+
+      const artSummary = parsed.articles?.length ? parsed.articles.join(', ') : `${generated.length} pack rows`;
+      showToast(
+        `Techpack PDF imported! Detected ${logoColor} · ${artSummary} → inserted into "${sh.name}"!`,
+        'success'
+      );
+    } catch (err) {
+      console.error('Techpack PDF parse error:', err);
+      showToast('Could not read Techpack PDF: ' + err.message, 'error');
+    }
+  }
 
   // Existing .xlsx Import (File input & Drag-and-Drop)
   async function handleImportedXlsxFile(file) {
@@ -3985,6 +4493,7 @@
       a.click();
       URL.revokeObjectURL(url);
       showToast(`Exported "${fileName}" (${appState.sheets.length} sheet(s), ${totalItems} items)!`, 'success');
+      hasUnexportedWork = false;
     } catch (err) {
       console.error('Excel export failed:', err);
       showToast('Excel export failed: ' + err.message, 'error');
@@ -4112,9 +4621,9 @@
           chunkRows += `
             <tr>
               <td rowspan="3" style="text-align:center;">${globalNo}</td>
-              <td style="height:${dens[0]}pt;">${escHtml(it.coverDesc)}</td>
+              <td style="height:${dens[0]}pt;">${renderHighlightedTextHtml(it.coverDesc, getItemHighlights(it, 'coverDesc'))}</td>
               <td rowspan="3" style="text-align:center;font-size:8.5pt;">${escHtml(it.art)}</td>
-              <td style="text-align:center;">${escHtml(it.coverColor)}</td>
+              <td style="text-align:center;">${renderHighlightedTextHtml(it.coverColor, getItemHighlights(it, 'coverColor'))}</td>
               <td></td>
               <td rowspan="3" style="text-align:center;font-size:8.5pt;">${escHtml(it.gender)}</td>
               <td rowspan="3" style="text-align:center;font-size:8.5pt;">${escHtml(it.size)}</td>
@@ -4123,7 +4632,7 @@
               <td style="text-align:center;">${escHtml(it.coverSupplier)}</td>
               <td style="text-align:center;">SOCKLINER COVER</td>
               <td rowspan="3" style="text-align:center;">${escHtml(it.stage)}</td>
-              <td style="text-align:center;white-space:pre-line;line-height:1.15;">${escHtml(it.coverRemark)}</td>
+              <td style="text-align:center;white-space:pre-line;line-height:1.15;">${renderHighlightedTextHtml(it.coverRemark, getItemHighlights(it, 'coverRemark'))}</td>
               ${picTd}
             </tr>
             <tr>
@@ -4135,11 +4644,11 @@
               <td style="text-align:center;font-size:6.2pt;font-weight:700;">${sh.showProcessInMidRow ? escHtml(`PROCESS: ${it.process}`) : ''}</td>
             </tr>
             <tr>
-              <td style="height:${dens[2]}pt;">${escHtml(it.insertDesc)}</td>
-              <td style="text-align:center;">${escHtml(it.insertColor)}</td>
+              <td style="height:${dens[2]}pt;">${renderHighlightedTextHtml(it.insertDesc, getItemHighlights(it, 'insertDesc'))}</td>
+              <td style="text-align:center;">${renderHighlightedTextHtml(it.insertColor, getItemHighlights(it, 'insertColor'))}</td>
               <td style="text-align:center;font-weight:700;font-size:8pt;">${escHtml(it.thickness)}</td>
               <td style="text-align:center;">${escHtml(it.insertSupplier)}</td>
-              <td style="text-align:center;line-height:1.15;">${escHtml(it.insertRemark)}</td>
+              <td style="text-align:center;line-height:1.15;">${renderHighlightedTextHtml(it.insertRemark, getItemHighlights(it, 'insertRemark'))}</td>
             </tr>
           `;
         }
@@ -4268,15 +4777,19 @@ try {
         });
         bundled = '<!DOCTYPE html>\n' + clone.outerHTML.replace('<head>', () => `<head>\n${bootstrapState}`);
       } else {
-        const [cssResp, xlsxResp, appResp, htmlResp] = await Promise.all([
+        const [cssResp, xlsxResp, colResp, pdfResp, appResp, htmlResp] = await Promise.all([
           fetch('./styles.css'),
           fetch('./xlsx-exporter.js'),
+          fetch('./coloro-catalog.js'),
+          fetch('./pdf-techpack-parser.js'),
           fetch('./app.js'),
           fetch('./index.html')
         ]);
-        const [cssTxt, xlsxTxt, appTxt, htmlTxt] = await Promise.all([
+        const [cssTxt, xlsxTxt, colTxt, pdfTxt, appTxt, htmlTxt] = await Promise.all([
           cssResp.text(),
           xlsxResp.text(),
+          colResp.text(),
+          pdfResp.text(),
           appResp.text(),
           htmlResp.text()
         ]);
@@ -4284,6 +4797,8 @@ try {
         bundled = htmlTxt
           .replace('<link rel="stylesheet" href="./styles.css" />', () => `<style>${cssTxt.replace(/<\/style>/gi, '<\\/style>')}</style>\n${bootstrapState}`)
           .replace('<script src="./xlsx-exporter.js"></script>', () => `<script>${xlsxTxt.replace(/<\/script>/gi, '<\\/script>')}<\/script>`)
+          .replace('<script src="./coloro-catalog.js"></script>', () => `<script>${colTxt.replace(/<\/script>/gi, '<\\/script>')}<\/script>`)
+          .replace('<script src="./pdf-techpack-parser.js"></script>', () => `<script>${pdfTxt.replace(/<\/script>/gi, '<\\/script>')}<\/script>`)
           .replace('<script src="./app.js"></script>', () => `<script>${appTxt.replace(/<\/script>/gi, '<\\/script>')}<\/script>`);
       }
 
@@ -4330,6 +4845,28 @@ try {
       items: []
     }
   ];
+  // Populate Coloro All-Season datalists for instant autocomplete
+  if (Array.isArray(window.COLORO_CATALOG)) {
+    const cwDl = document.getElementById('coloroColorwayPresets');
+    const nmDl = document.getElementById('coloroNamePresets');
+    const cdDl = document.getElementById('coloroCodePresets');
+    if (cwDl) {
+      cwDl.innerHTML = window.COLORO_CATALOG.map(c =>
+        `<option value="${escHtml(c.name)}/${escHtml(c.code)}">${escHtml(c.name)} (${escHtml(c.season)})</option>`
+      ).join('');
+    }
+    if (nmDl) {
+      nmDl.innerHTML = window.COLORO_CATALOG.map(c =>
+        `<option value="${escHtml(c.name)}">${escHtml(c.code)} · ${escHtml(c.season)}</option>`
+      ).join('');
+    }
+    if (cdDl) {
+      cdDl.innerHTML = window.COLORO_CATALOG.map(c =>
+        `<option value="${escHtml(c.code)}">${escHtml(c.name)} (${escHtml(c.season)})</option>`
+      ).join('');
+    }
+  }
+
   appState.activeSheetIdx = 0;
   renderAll();
 })();

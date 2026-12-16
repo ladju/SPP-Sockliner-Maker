@@ -234,6 +234,8 @@
           </div>
         </div>
 
+
+
         <div class="quick-batch-box">
           <div class="form-grid-2">
             <div class="field-group">
@@ -242,7 +244,7 @@
             </div>
             <div class="field-group">
               <label class="field-label" for="batchLogoColorInput">Logo / Graphic Colorway (Auto-Names Color Swatch)</label>
-              <input type="text" id="batchLogoColorInput" class="field-input" placeholder="e.g. RASPBERRY/147-64-24 or TEAM RED/010-35-35" />
+              <input type="text" id="batchLogoColorInput" list="coloroColorwayPresets" class="field-input" placeholder="e.g. RASPBERRY/147-64-24 or TEAM RED/010-35-35" />
             </div>
           </div>
 
@@ -264,10 +266,7 @@
             <div class="batch-swatch-preview-card">
               <div class="batch-swatch-head">
                 <span class="field-label" style="margin:0;">1st Picture — Auto Color Swatch</span>
-                <label class="batch-swatch-hex-picker" title="Fine-tune swatch hex color (auto-filled from pasted image)">
-                  <input type="color" id="batchSwatchHexInput" value="#d678ad" />
-                  <span id="batchSwatchHexLabel">#D678AD</span>
-                </label>
+
               </div>
               <div class="batch-swatch-img-wrap">
                 <img id="batchSwatchPreviewImg" alt="Auto Color Swatch Preview" />
@@ -511,7 +510,7 @@
           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
             <div>
               <strong style="font-size:12.5px;color:#0f172a;">Gender Grouping (Prefix Pattern), Default Size &amp; Process Rules</strong>
-              <div style="font-size:11px;color:#64748b;">When an <code>ART#</code> matches a Prefix Pattern (e.g. <code>G574</code>, <code>P574</code>, <code>I574</code>), Gender, Default Size, Process, Thickness &amp; Remarks auto-fill. Use <code>{LOGO_COLOR}</code> in Cover Remark Template.</div>
+              <div style="font-size:11px;color:#64748b;">When an <code>ART#</code> matches a Prefix Pattern (e.g. <code>G574</code>, <code>P574</code>, <code>I574</code>), Gender, Default Size, Process, Thickness &amp; Remarks auto-fill. Use <code>{LOGO_COLOR}</code> or <code>{LOGO_COLOR 1-4}</code> (<code>{LOGO_COLOR_1}</code>..<code>{LOGO_COLOR_4}</code>) in Cover Remark Template.</div>
             </div>
             <button type="button" id="addGenderRuleRowBtn" class="btn btn-export-excel btn-sm">+ Add Gender Group</button>
           </div>
@@ -644,11 +643,11 @@
     <div class="swatch-editor-title">Edit Color Swatch Banner</div>
     <div class="field-group">
       <label class="field-label" for="swEditNameInput">Color Name</label>
-      <input type="text" id="swEditNameInput" class="field-input" placeholder="e.g. RASPBERRY" />
+      <input type="text" id="swEditNameInput" list="coloroNamePresets" class="field-input" placeholder="e.g. RASPBERRY" />
     </div>
     <div class="field-group">
       <label class="field-label" for="swEditCodeInput">Coloro / Ref Code</label>
-      <input type="text" id="swEditCodeInput" class="field-input" placeholder="e.g. 147-64-24" />
+      <input type="text" id="swEditCodeInput" list="coloroCodePresets" class="field-input" placeholder="e.g. 147-64-24" />
     </div>
     <div class="field-group">
       <label class="field-label" for="swEditHexColor">Swatch Hex Color</label>
@@ -670,10 +669,45 @@
     </div>
   </div>
 
+    <!-- Datalists populated from COLORO ALL SEASON sheet -->
+  <datalist id="coloroColorwayPresets"></datalist>
+  <datalist id="coloroNamePresets"></datalist>
+  <datalist id="coloroCodePresets"></datalist>
+
   <!-- Toast Notifications -->
+  
+  <!-- Floating Word / Phrase Highlight Popover -->
+  <div id="wordHighlightPopover" class="popover-menu hl-popover hidden no-print">
+    <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e2e8f0;padding-bottom:5px;">
+      <strong style="font-size:12px;color:#0f172a;">Highlight Word / Phrase</strong>
+      <button type="button" id="hlPopCloseBtn" style="border:none;background:none;cursor:pointer;font-size:13px;color:#64748b;">✕</button>
+    </div>
+    <div class="field-group">
+      <label class="field-label" for="hlPhraseInput">Word or Phrase (Select text or type)</label>
+      <input type="text" id="hlPhraseInput" class="field-input" placeholder="e.g. NO DYE, 44.0IN, skived arch" />
+    </div>
+    <div class="field-group">
+      <span class="field-label">Highlight Color</span>
+      <div class="hl-color-row" id="hlColorChoices">
+        <button type="button" class="hl-swatch-dot selected" data-hl-color="yellow" style="background:#fef08a;" title="Yellow"></button>
+        <button type="button" class="hl-swatch-dot" data-hl-color="cyan" style="background:#a5f3fc;" title="Cyan"></button>
+        <button type="button" class="hl-swatch-dot" data-hl-color="lime" style="background:#bbf7d0;" title="Lime"></button>
+        <button type="button" class="hl-swatch-dot" data-hl-color="pink" style="background:#fbcfe8;" title="Pink"></button>
+        <button type="button" class="hl-swatch-dot" data-hl-color="amber" style="background:#fed7aa;" title="Amber"></button>
+      </div>
+    </div>
+    <div id="hlExistingChips" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:2px;">
+      <button type="button" id="hlClearAllBtn" class="btn btn-danger-soft btn-xs">Clear Cell Highlights</button>
+      <button type="button" id="hlAddBtn" class="btn btn-export-excel btn-xs">+ Add Highlight</button>
+    </div>
+  </div>
+
   <div id="toastStack" class="toast-stack no-print"></div>
 
   <script src="./xlsx-exporter.js"></script>
+  <script src="./coloro-catalog.js"></script>
+  <script src="./pdf-techpack-parser.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

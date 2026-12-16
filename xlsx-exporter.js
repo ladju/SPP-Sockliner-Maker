@@ -482,7 +482,7 @@
       setStr(rBot, 6, 11, item.insertColor || '');
 
       // Col G: Thickness (rTop blank, rMid blank, rBot thickness bold 14pt)
-      setStr(rTop, 7, 21, item.coverThickness || '');
+      setStr(rTop, 7, item.coverThickness ? 16 : 21, item.coverThickness || '');
       setStr(rMid, 7, 21, '');
       setStr(rBot, 7, 16, item.thickness || '');
 

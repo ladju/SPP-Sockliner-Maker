@@ -1787,6 +1787,82 @@ button, input, select, textarea {
   display: block;
 }
 
+
+
+/* Word / Phrase Highlighting Inside Editable SPP Cells */
+.hl-cell-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  padding: 2px 4px;
+  background: #f8fafc;
+  border-top: 1px dashed #e2e8f0;
+  font-family: var(--font-sans);
+}
+
+.hl-mark {
+  background-color: #fef08a;
+  color: inherit;
+  font-weight: 700;
+  padding: 0 2px;
+  border-radius: 2px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.hl-mark-yellow { background-color: #fef08a; color: #0f172a; }
+.hl-mark-cyan   { background-color: #a5f3fc; color: #0f172a; }
+.hl-mark-lime   { background-color: #bbf7d0; color: #0f172a; }
+.hl-mark-pink   { background-color: #fbcfe8; color: #0f172a; }
+.hl-mark-amber  { background-color: #fed7aa; color: #0f172a; }
+
+.hl-chip-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  max-width: 145px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hl-popover {
+  width: 280px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hl-color-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hl-swatch-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.1s ease, border-color 0.1s ease;
+}
+.hl-swatch-dot:hover {
+  transform: scale(1.12);
+}
+.hl-swatch-dot.selected {
+  border-color: #0f172a;
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 3.5px #2563eb;
+}
 </style>
 </head>
 <body>
@@ -2015,6 +2091,8 @@ button, input, select, textarea {
           </div>
         </div>
 
+
+
         <div class="quick-batch-box">
           <div class="form-grid-2">
             <div class="field-group">
@@ -2023,7 +2101,7 @@ button, input, select, textarea {
             </div>
             <div class="field-group">
               <label class="field-label" for="batchLogoColorInput">Logo / Graphic Colorway (Auto-Names Color Swatch)</label>
-              <input type="text" id="batchLogoColorInput" class="field-input" placeholder="e.g. RASPBERRY/147-64-24 or TEAM RED/010-35-35" />
+              <input type="text" id="batchLogoColorInput" list="coloroColorwayPresets" class="field-input" placeholder="e.g. RASPBERRY/147-64-24 or TEAM RED/010-35-35" />
             </div>
           </div>
 
@@ -2045,10 +2123,7 @@ button, input, select, textarea {
             <div class="batch-swatch-preview-card">
               <div class="batch-swatch-head">
                 <span class="field-label" style="margin:0;">1st Picture — Auto Color Swatch</span>
-                <label class="batch-swatch-hex-picker" title="Fine-tune swatch hex color (auto-filled from pasted image)">
-                  <input type="color" id="batchSwatchHexInput" value="#d678ad" />
-                  <span id="batchSwatchHexLabel">#D678AD</span>
-                </label>
+
               </div>
               <div class="batch-swatch-img-wrap">
                 <img id="batchSwatchPreviewImg" alt="Auto Color Swatch Preview" />
@@ -2292,7 +2367,7 @@ button, input, select, textarea {
           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
             <div>
               <strong style="font-size:12.5px;color:#0f172a;">Gender Grouping (Prefix Pattern), Default Size &amp; Process Rules</strong>
-              <div style="font-size:11px;color:#64748b;">When an <code>ART#</code> matches a Prefix Pattern (e.g. <code>G574</code>, <code>P574</code>, <code>I574</code>), Gender, Default Size, Process, Thickness &amp; Remarks auto-fill. Use <code>{LOGO_COLOR}</code> in Cover Remark Template.</div>
+              <div style="font-size:11px;color:#64748b;">When an <code>ART#</code> matches a Prefix Pattern (e.g. <code>G574</code>, <code>P574</code>, <code>I574</code>), Gender, Default Size, Process, Thickness &amp; Remarks auto-fill. Use <code>{LOGO_COLOR}</code> or <code>{LOGO_COLOR 1-4}</code> (<code>{LOGO_COLOR_1}</code>..<code>{LOGO_COLOR_4}</code>) in Cover Remark Template.</div>
             </div>
             <button type="button" id="addGenderRuleRowBtn" class="btn btn-export-excel btn-sm">+ Add Gender Group</button>
           </div>
@@ -2425,11 +2500,11 @@ button, input, select, textarea {
     <div class="swatch-editor-title">Edit Color Swatch Banner</div>
     <div class="field-group">
       <label class="field-label" for="swEditNameInput">Color Name</label>
-      <input type="text" id="swEditNameInput" class="field-input" placeholder="e.g. RASPBERRY" />
+      <input type="text" id="swEditNameInput" list="coloroNamePresets" class="field-input" placeholder="e.g. RASPBERRY" />
     </div>
     <div class="field-group">
       <label class="field-label" for="swEditCodeInput">Coloro / Ref Code</label>
-      <input type="text" id="swEditCodeInput" class="field-input" placeholder="e.g. 147-64-24" />
+      <input type="text" id="swEditCodeInput" list="coloroCodePresets" class="field-input" placeholder="e.g. 147-64-24" />
     </div>
     <div class="field-group">
       <label class="field-label" for="swEditHexColor">Swatch Hex Color</label>
@@ -2451,7 +2526,40 @@ button, input, select, textarea {
     </div>
   </div>
 
+    <!-- Datalists populated from COLORO ALL SEASON sheet -->
+  <datalist id="coloroColorwayPresets"></datalist>
+  <datalist id="coloroNamePresets"></datalist>
+  <datalist id="coloroCodePresets"></datalist>
+
   <!-- Toast Notifications -->
+  
+  <!-- Floating Word / Phrase Highlight Popover -->
+  <div id="wordHighlightPopover" class="popover-menu hl-popover hidden no-print">
+    <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e2e8f0;padding-bottom:5px;">
+      <strong style="font-size:12px;color:#0f172a;">Highlight Word / Phrase</strong>
+      <button type="button" id="hlPopCloseBtn" style="border:none;background:none;cursor:pointer;font-size:13px;color:#64748b;">✕</button>
+    </div>
+    <div class="field-group">
+      <label class="field-label" for="hlPhraseInput">Word or Phrase (Select text or type)</label>
+      <input type="text" id="hlPhraseInput" class="field-input" placeholder="e.g. NO DYE, 44.0IN, skived arch" />
+    </div>
+    <div class="field-group">
+      <span class="field-label">Highlight Color</span>
+      <div class="hl-color-row" id="hlColorChoices">
+        <button type="button" class="hl-swatch-dot selected" data-hl-color="yellow" style="background:#fef08a;" title="Yellow"></button>
+        <button type="button" class="hl-swatch-dot" data-hl-color="cyan" style="background:#a5f3fc;" title="Cyan"></button>
+        <button type="button" class="hl-swatch-dot" data-hl-color="lime" style="background:#bbf7d0;" title="Lime"></button>
+        <button type="button" class="hl-swatch-dot" data-hl-color="pink" style="background:#fbcfe8;" title="Pink"></button>
+        <button type="button" class="hl-swatch-dot" data-hl-color="amber" style="background:#fed7aa;" title="Amber"></button>
+      </div>
+    </div>
+    <div id="hlExistingChips" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:2px;">
+      <button type="button" id="hlClearAllBtn" class="btn btn-danger-soft btn-xs">Clear Cell Highlights</button>
+      <button type="button" id="hlAddBtn" class="btn btn-export-excel btn-xs">+ Add Highlight</button>
+    </div>
+  </div>
+
   <div id="toastStack" class="toast-stack no-print"></div>
 
   <script>/* ==========================================================================
@@ -2938,7 +3046,7 @@ button, input, select, textarea {
       setStr(rBot, 6, 11, item.insertColor || '');
 
       // Col G: Thickness (rTop blank, rMid blank, rBot thickness bold 14pt)
-      setStr(rTop, 7, 21, item.coverThickness || '');
+      setStr(rTop, 7, item.coverThickness ? 16 : 21, item.coverThickness || '');
       setStr(rMid, 7, 21, '');
       setStr(rBot, 7, 16, item.thickness || '');
 
@@ -3608,6 +3716,1091 @@ button, input, select, textarea {
 })();
 </script>
   <script>/* ==========================================================================
+   SPP SOCKLINER MAKER — COLORO ALL SEASON CATALOG & HHH-LL-CC HEX ENGINE
+   Synced from "COLORO ALL SEASON" (All Season tab) — 100% Free & Offline
+   ========================================================================== */
+
+(function () {
+  'use strict';
+
+  const COLORO_CATALOG_DATA = [{"name":"AURA","code":"127-42-32","season":"S122"},{"name":"BLEACH BLUE","code":"104-84-16","season":"S122"},{"name":"BLUE GROOVE","code":"117-28-27","season":"S122"},{"name":"BUBBLEGUM","code":"154-68-28","season":"S122"},{"name":"CALM TAUPE","code":"030-80-06","season":"S122"},{"name":"DARK CAMO","code":"040-37-06","season":"S122"},{"name":"DAWN GLOW","code":"043-90-14","season":"S122"},{"name":"DAYDREAM","code":"126-70-15","season":"S122"},{"name":"DESERT PINK","code":"007-57-23","season":"S122"},{"name":"DUSK BLUE","code":"122-62-06","season":"S122"},{"name":"GOLDEN HOUR","code":"032-62-29","season":"S122"},{"name":"GREEN APPLE","code":"069-68-31","season":"S122"},{"name":"HI-PINK","code":"154-51-37","season":"S122"},{"name":"INFINITY BLUE","code":"125-28-38","season":"S122"},{"name":"LEMONADE","code":"050-88-36","season":"S122"},{"name":"LIBRA","code":"132-85-07","season":"S122"},{"name":"LIGHT OLIVE","code":"054-66-08","season":"S122"},{"name":"LIGHT SURF","code":"088-88-09","season":"S122"},{"name":"MACADAMIA NUT","code":"034-87-11","season":"S122"},{"name":"MAGENTA POP","code":"147-43-31","season":"S122"},{"name":"MAGIC HOUR","code":"126-64-24","season":"S122"},{"name":"MARIGOLD","code":"028-67-41","season":"S122"},{"name":"MINDFUL GREY","code":"028-64-06","season":"S122"},{"name":"MOON SHADOW","code":"124-29-17","season":"S122"},{"name":"MORNING FOG","code":"111-76-07","season":"S122"},{"name":"MYSTIC PURPLE","code":"138-44-29","season":"S122"},{"name":"NATURAL PINK","code":"005-58-20","season":"S122"},{"name":"NIGHT AIR","code":"126-47-20","season":"S122"},{"name":"NIGHT SKY","code":"125-39-15","season":"S122"},{"name":"OCEAN HAZE","code":"104-65-07","season":"S122"},{"name":"OLIVE LEAF","code":"050-52-06","season":"S122"},{"name":"PEACH GLAZE","code":"020-72-30","season":"S122"},{"name":"PINK HAZE","code":"011-80-11","season":"S122"},{"name":"POPPY","code":"018-54-37","season":"S122"},{"name":"RAW AMETHYST","code":"138-58-15","season":"S122"},{"name":"RAW CASHEW","code":"036-89-06","season":"S122"},{"name":"RED CLAY","code":"016-57-29","season":"S122"},{"name":"RICH EARTH","code":"028-24-06","season":"S122"},{"name":"RUST OXIDE","code":"022-40-26","season":"S122"},{"name":"SEA SMOKE","code":"115-83-04","season":"S122"},{"name":"SERENE BLUE","code":"115-43-34","season":"S122"},{"name":"SOFT COPPER","code":"019-50-21","season":"S122"},{"name":"SPRING TIDE","code":"110-49-11","season":"S122"},{"name":"STARLIGHT","code":"122-80-11","season":"S122"},{"name":"SUNFLOWER","code":"033-74-41","season":"S122"},{"name":"SURF","code":"091-74-22","season":"S122"},{"name":"SWEET CARAMEL","code":"026-62-19","season":"S122"},{"name":"TRUE CAMO","code":"045-50-07","season":"S122"},{"name":"VIBRANT APRICOT","code":"030-92-45","season":"S122"},{"name":"VIBRANT ORANGE","code":"018-68-40","season":"S122"},{"name":"VIBRANT PINK","code":"149-72-42","season":"S122"},{"name":"VIBRANT SKY","code":"110-61-31","season":"S122"},{"name":"VIBRANT SPRING GLO","code":"065-94-46","season":"S122"},{"name":"VIBRANT SPRING","code":"064-83-46","season":"S122"},{"name":"VIBRANT VIOLET","code":"127-65-31","season":"S122"},{"name":"VICTORY BLUE","code":"127-23-24","season":"S122"},{"name":"VINTAGE ROSE","code":"022-83-13","season":"S122"},{"name":"VIOLET HAZE","code":"129-73-07","season":"S122"},{"name":"WHEAT FIELD","code":"036-75-23","season":"S122"},{"name":"ARCTIC GREY","code":"121-48-06","season":"S222"},{"name":"BLAZE ORANGE","code":"018-70-51","season":"S222"},{"name":"BLEACHED LIME GLO","code":"059-99-40","season":"S222"},{"name":"BRIGHT LAPIS","code":"123-50-40","season":"S222"},{"name":"BRIGHT MINT","code":"078-84-34","season":"S222"},{"name":"CEDAR","code":"020-59-23","season":"S222"},{"name":"CHLORO GREEN","code":"059-79-48","season":"S222"},{"name":"COBALT","code":"118-36-30","season":"S222"},{"name":"COSMIC GRAPE","code":"136-29-32","season":"S222"},{"name":"COSMIC JADE","code":"075-84-10","season":"S222"},{"name":"COSMIC ORCHID","code":"149-33-29","season":"S222"},{"name":"CRIMSON","code":"009-30-29","season":"S222"},{"name":"CYBER JADE","code":"087-72-33","season":"S222"},{"name":"CYBER LILAC","code":"136-75-18","season":"S222"},{"name":"DARK EMBER","code":"152-25-21","season":"S222"},{"name":"DARK MERCURY","code":"131-27-11","season":"S222"},{"name":"DARK MOONSTONE","code":"102-32-15","season":"S222"},{"name":"DEEP OLIVE GREEN","code":"059-37-05","season":"S222"},{"name":"DRAGONFLY","code":"014-77-48","season":"S222"},{"name":"DUSTED CLAY","code":"022-75-07","season":"S222"},{"name":"EGG YOLK","code":"037-94-56","season":"S222"},{"name":"ELECTRIC PURPLE","code":"136-57-39","season":"S222"},{"name":"ELECTRIC RED","code":"012-55-44","season":"S222"},{"name":"ELECTRIC TEAL","code":"091-55-30","season":"S222"},{"name":"GALAXY PURPLE","code":"128-61-22","season":"S222"},{"name":"GINGER","code":"024-79-21","season":"S222"},{"name":"GRASS GREEN","code":"065-52-27","season":"S222"},{"name":"GREY VIOLET","code":"134-73-06","season":"S222"},{"name":"HAPPY YELLOW","code":"044-99-47","season":"S222"},{"name":"HI - LITE","code":"054-99-60","season":"S222"},{"name":"HONEYCOMB","code":"040-76-30","season":"S222"},{"name":"INTERSTELLAR","code":"134-35-27","season":"S222"},{"name":"JADE","code":"069-43-12","season":"S222"},{"name":"LIGHT ARCTIC GREY","code":"120-65-07","season":"S222"},{"name":"LIGHT DRAGONFLY","code":"016-83-43","season":"S222"},{"name":"LIGHT MOONSTONE","code":"097-65-08","season":"S222"},{"name":"LIGHT ZINC","code":"150-51-03","season":"S222"},{"name":"LILAC CHALK","code":"156-55-06","season":"S222"},{"name":"MAIZE","code":"040-86-20","season":"S222"},{"name":"MERCURY","code":"134-44-13","season":"S222"},{"name":"MIDNIGHT GREEN","code":"068-27-06","season":"S222"},{"name":"MINERAL RED","code":"010-46-12","season":"S222"},{"name":"MOONSTONE","code":"099-48-10","season":"S222"},{"name":"NEO FLAME","code":"014-48-36","season":"S222"},{"name":"NEON DRAGONFLY","code":"014-71-51","season":"S222"},{"name":"NEON PINK","code":"159-66-44","season":"S222"},{"name":"NIGHTWATCH GREEN","code":"076-27-12","season":"S222"},{"name":"ORBIT PINK","code":"148-84-34","season":"S222"},{"name":"PINK SAND","code":"014-73-08","season":"S222"},{"name":"PIXEL GREEN","code":"058-92-59","season":"S222"},{"name":"RAISIN","code":"152-41-17","season":"S222"},{"name":"RICH OAK","code":"019-27-14","season":"S222"},{"name":"SKY BLUE","code":"115-63-31","season":"S222"},{"name":"SUCCULENT GREEN","code":"073-38-23","season":"S222"},{"name":"TRUE RED","code":"012-39-36","season":"S222"},{"name":"TRUFFLE","code":"009-32-06","season":"S222"},{"name":"TWILIGHT","code":"136-55-26","season":"S222"},{"name":"VIOLET SHADOW","code":"152-68-07","season":"S222"},{"name":"WORKWEAR","code":"032-46-20","season":"S222"},{"name":"ZINC","code":"152-42-03","season":"S222"},{"name":"ALUMINUM GREY","code":"134-68-00","season":"S123"},{"name":"ANGORA","code":"039-90-05","season":"S123"},{"name":"ATLANTIC BLUE","code":"119-31-22","season":"S123"},{"name":"AVOCADO","code":"062-71-14","season":"S123"},{"name":"BLACK COFFEE","code":"016-22-05","season":"S123"},{"name":"BLACK","code":"145-17-00","season":"S123"},{"name":"BLACKTOP","code":"000-27-00","season":"S123"},{"name":"BLUE HAZE","code":"115-66-17","season":"S123"},{"name":"BONE","code":"036-79-07","season":"S123"},{"name":"BRIGHT LAVENDER","code":"135-78-11","season":"S123"},{"name":"BRIGHT SKY","code":"114-81-10","season":"S123"},{"name":"BRIGHTON GREY","code":"000-73-00","season":"S123"},{"name":"CANYON","code":"028-59-26","season":"S123"},{"name":"CARNIVAL PINK","code":"152-45-32","season":"S123"},{"name":"CASTLEROCK","code":"149-40-00","season":"S123"},{"name":"CHIVE","code":"062-56-17","season":"S123"},{"name":"CLASSIC CRIMSON","code":"008-26-15","season":"S123"},{"name":"CLASSIC ORANGE","code":"023-47-32","season":"S123"},{"name":"CLASSIC PINE","code":"072-35-21","season":"S123"},{"name":"CONCRETE","code":"049-65-00","season":"S123"},{"name":"COSMIC PINEAPPLE","code":"047-98-45","season":"S123"},{"name":"COSMIC ROSE","code":"139-51-43","season":"S123"},{"name":"COVERT GREEN","code":"042-44-07","season":"S123"},{"name":"CRYSTAL PINK","code":"008-80-10","season":"S123"},{"name":"DARK MOSS","code":"043-32-06","season":"S123"},{"name":"DRIFTWOOD","code":"028-56-06","season":"S123"},{"name":"ECLIPSE","code":"129-22-04","season":"S123"},{"name":"ELECTRIC JADE","code":"068-91-46","season":"S123"},{"name":"FADED TEAL","code":"091-55-12","season":"S123"},{"name":"GOLD","code":"036-79-13","season":"S123"},{"name":"GRANITE","code":"123-76-02","season":"S123"},{"name":"GRAPEFRUIT","code":"010-82-43","season":"S123"},{"name":"GRAPHITE","code":"122-36-01","season":"S123"},{"name":"GREEN AURA","code":"067-95-44","season":"S123"},{"name":"GREEN PUNCH","code":"066-70-45","season":"S123"},{"name":"GREY MATTER","code":"017-79-00","season":"S123"},{"name":"HARBOR GREY","code":"000-47-00","season":"S123"},{"name":"HAZY ROSE","code":"001-62-12","season":"S123"},{"name":"HERITAGE BLUE","code":"115-52-18","season":"S123"},{"name":"HOT MARIGOLD","code":"026-87-66","season":"S123"},{"name":"ICE BLUE","code":"118-85-07","season":"S123"},{"name":"INCENSE","code":"032-64-10","season":"S123"},{"name":"ISLAND BLUE","code":"097-56-23","season":"S123"},{"name":"KELLY GREEN","code":"070-54-33","season":"S123"},{"name":"LIGHT RASPBERRY","code":"147-82-14","season":"S123"},{"name":"LILAC CLOUD","code":"146-74-15","season":"S123"},{"name":"LILAC GLO","code":"135-70-21","season":"S123"},{"name":"MAGNET","code":"142-34-00","season":"S123"},{"name":"MAHOGANY","code":"017-43-20","season":"S123"},{"name":"MARINE BLUE","code":"124-38-32","season":"S123"},{"name":"MERCURY RED","code":"009-23-20","season":"S123"},{"name":"MOONBEAM","code":"026-79-03","season":"S123"},{"name":"MUSHROOM","code":"028-47-06","season":"S123"},{"name":"NB BURGUNDY","code":"004-24-14","season":"S123"},{"name":"NB NAVY","code":"124-23-11","season":"S123"},{"name":"OLIVE OIL","code":"044-52-13","season":"S123"},{"name":"OPTIC WHITE","code":"109-98-01","season":"S123"},{"name":"OUTERSPACE","code":"121-22-04","season":"S123"},{"name":"PAPER WHITE","code":"037-93-00","season":"S123"},{"name":"PHANTOM","code":"134-25-00","season":"S123"},{"name":"PRISM PURPLE","code":"134-31-29","season":"S123"},{"name":"PURPLE PUNCH","code":"144-37-35","season":"S123"},{"name":"QUARTZ GREY","code":"120-84-00","season":"S123"},{"name":"RAINCLOUD","code":"000-68-00","season":"S123"},{"name":"RASPBERRY","code":"147-64-24","season":"S123"},{"name":"RAW SUGAR","code":"031-82-20","season":"S123"},{"name":"REFLECTION","code":"043-89-00","season":"S123"},{"name":"SAGE LEAF","code":"072-64-10","season":"S123"},{"name":"SANDSTONE","code":"034-76-07","season":"S123"},{"name":"SEA SALT","code":"036-90-02","season":"S123"},{"name":"SEPIA","code":"024-57-21","season":"S123"},{"name":"SHADOW GREY","code":"157-53-00","season":"S123"},{"name":"SHELL PINK","code":"008-85-11","season":"S123"},{"name":"SIGNAL PINK","code":"152-64-30","season":"S123"},{"name":"SLATE GREY","code":"000-55-00","season":"S123"},{"name":"STEEL","code":"121-55-02","season":"S123"},{"name":"STONE PINK","code":"159-77-06","season":"S123"},{"name":"SUMMER AQUA","code":"097-70-23","season":"S123"},{"name":"TEAM AWAY GREY","code":"041-57-00","season":"S123"},{"name":"TEAM CREAM","code":"032-85-09","season":"S123"},{"name":"TEAM FOREST GREEN","code":"075-35-13","season":"S123"},{"name":"TEAM NAVY","code":"126-22-11","season":"S123"},{"name":"TEAM ORANGE","code":"017-54-37","season":"S123"},{"name":"TEAM PURPLE","code":"134-22-26","season":"S123"},{"name":"TEAM RED","code":"010-35-35","season":"S123"},{"name":"TEAM ROYAL","code":"121-28-31","season":"S123"},{"name":"TEAM SKY BLUE","code":"108-74-22","season":"S123"},{"name":"TEAM TEAL","code":"091-39-29","season":"S123"},{"name":"TEXAS ORANGE","code":"022-46-29","season":"S123"},{"name":"TIMBERWOLF","code":"032-76-04","season":"S123"},{"name":"TITANIUM","code":"119-45-01","season":"S123"},{"name":"TOBACCO","code":"029-50-19","season":"S123"},{"name":"TRUE BROWN","code":"025-35-14","season":"S123"},{"name":"TRUE TEAL","code":"090-48-31","season":"S123"},{"name":"TRUE YELLOW","code":"037-81-37","season":"S123"},{"name":"TURTLEDOVE","code":"038-84-04","season":"S123"},{"name":"VARSITY GOLD","code":"035-64-33","season":"S123"},{"name":"VERDIGRIS","code":"092-38-21","season":"S123"},{"name":"VINTAGE INDIGO","code":"121-34-10","season":"S123"},{"name":"VINTAGE TEAL","code":"088-35-13","season":"S123"},{"name":"VIOLET CRUSH","code":"134-52-27","season":"S123"},{"name":"WASHED BURGUNDY","code":"005-37-12","season":"S123"},{"name":"WASHED MINT","code":"072-84-17","season":"S123"},{"name":"WASHED PINK","code":"010-89-08","season":"S123"},{"name":"WHITE","code":"076-94-00","season":"S123"},{"name":"ASTRO DUST","code":"010-42-20","season":"S223"},{"name":"BRICK RED","code":"015-33-25","season":"S223"},{"name":"BRIGHT CYAN","code":"092-85-22","season":"S223"},{"name":"BURDOCK","code":"146-55-25","season":"S223"},{"name":"CAPRICORN","code":"143-61-24","season":"S223"},{"name":"CAYENNE","code":"020-50-32","season":"S223"},{"name":"CURRANT","code":"148-26-25","season":"S223"},{"name":"DARK EARTH","code":"030-35-12","season":"S223"},{"name":"DARK JUNIPER","code":"072-45-06","season":"S223"},{"name":"DARK MUSHROOM","code":"028-32-06","season":"S223"},{"name":"DAYBREAK","code":"128-74-16","season":"S223"},{"name":"NEW DAYDREAM","code":"024-65-27","season":"S223"},{"name":"DECEMBER SKY","code":"152-75-06","season":"S223"},{"name":"DEEP OCEAN","code":"098-26-13","season":"S223"},{"name":"DUSTED GRAPE","code":"143-36-17","season":"S223"},{"name":"ELECTRIC INDIGO","code":"131-48-42","season":"S223"},{"name":"FATIGUE GREEN","code":"046-62-07","season":"S223"},{"name":"GOLD FUSION","code":"038-59-29","season":"S223"},{"name":"HIGH DESERT","code":"038-42-18","season":"S223"},{"name":"NEW INTERSTELLAR","code":"143-27-06","season":"S223"},{"name":"JUNIPER","code":"069-60-02","season":"S223"},{"name":"KOMBU","code":"056-26-07","season":"S223"},{"name":"MERCURY BLUE","code":"121-46-13","season":"S223"},{"name":"MIDNIGHT VIOLET","code":"144-24-14","season":"S223"},{"name":"MINT FLASH","code":"063-98-46","season":"S223"},{"name":"MOREL","code":"046-79-11","season":"S223"},{"name":"NEW NIGHT SKY","code":"122-25-24","season":"S223"},{"name":"NORI","code":"066-37-12","season":"S223"},{"name":"PINK MOON","code":"008-65-10","season":"S223"},{"name":"PISTACHIO BUTTER","code":"049-86-07","season":"S223"},{"name":"QUARTZ PINK","code":"014-82-07","season":"S223"},{"name":"SCORPIO","code":"153-40-19","season":"S223"},{"name":"SHADOW","code":"143-40-07","season":"S223"},{"name":"SILVER MOSS","code":"064-75-05","season":"S223"},{"name":"SOLAR FLARE","code":"021-91-41","season":"S223"},{"name":"NEW SUNFLOWER","code":"036-74-35","season":"S223"},{"name":"SUPER TEAL","code":"100-76-15","season":"S223"},{"name":"THIRTY WATT","code":"055-87-45","season":"S223"},{"name":"THISTLE","code":"138-80-12","season":"S223"},{"name":"VIRTUAL BLUE","code":"093-64-29","season":"S223"},{"name":"WINTER FOG","code":"090-74-07","season":"S223"},{"name":"AIRY TEAL","code":"088-64-27","season":"S124"},{"name":"ASTRAL PURPLE","code":"130-52-10","season":"S124"},{"name":"BLUE AGATE","code":"117-38-21","season":"S124"},{"name":"BLUE LAGUNA","code":"118-53-17","season":"S124"},{"name":"BLUE OASIS","code":"115-40-33","season":"S124"},{"name":"CHROME BLUE","code":"110-66-12","season":"S124"},{"name":"CLAY ASH","code":"074-80-06","season":"S124"},{"name":"CLEAR YELLOW","code":"051-99-49","season":"S124"},{"name":"COASTAL BLUE","code":"110-62-24","season":"S124"},{"name":"DARK ARCTIC GREY","code":"125-39-04","season":"S124"},{"name":"DARK OLIVINE","code":"050-45-06","season":"S124"},{"name":"DARK VINTAGE ROSE","code":"024-76-11","season":"S124"},{"name":"DOLCE","code":"031-63-17","season":"S124"},{"name":"ELEMENTAL BLUE","code":"110-43-11","season":"S124"},{"name":"FILAMENT PINK","code":"009-77-16","season":"S124"},{"name":"GINGER LEMON","code":"040-72-34","season":"S124"},{"name":"GOLD FEVER","code":"033-75-33","season":"S124"},{"name":"GUAVA ICE","code":"016-86-38","season":"S124"},{"name":"GULF RED","code":"013-60-32","season":"S124"},{"name":"HAZY PEACH","code":"024-75-22","season":"S124"},{"name":"HOT MANGO","code":"020-77-45","season":"S124"},{"name":"LEMON ZEST","code":"043-85-34","season":"S124"},{"name":"LICHEN GREEN","code":"053-80-07","season":"S124"},{"name":"LICORICE","code":"006-36-07","season":"S124"},{"name":"LIGHT CHROME BLUE","code":"115-75-10","season":"S124"},{"name":"LIME LEAF","code":"068-82-46","season":"S124"},{"name":"LIMELIGHT","code":"050-89-19","season":"S124"},{"name":"LINEN","code":"034-84-05","season":"S124"},{"name":"MOONROCK","code":"021-71-03","season":"S124"},{"name":"NEW SPRUCE","code":"091-37-08","season":"S124"},{"name":"OLIVINE","code":"049-66-05","season":"S124"},{"name":"OMEGA PINK","code":"009-72-20","season":"S124"},{"name":"ORB PINK","code":"006-70-08","season":"S124"},{"name":"PALM LEAF","code":"066-67-33","season":"S124"},{"name":"PECAN","code":"020-43-11","season":"S124"},{"name":"PINK GRANITE","code":"152-83-06","season":"S124"},{"name":"PINK SUGAR","code":"147-70-20","season":"S124"},{"name":"PURPLE FADE","code":"138-57-26","season":"S124"},{"name":"QUARRY BLUE","code":"112-84-11","season":"S124"},{"name":"REAL PINK","code":"150-59-28","season":"S124"},{"name":"ROSEWOOD","code":"001-53-09","season":"S124"},{"name":"SALT MARSH","code":"081-65-06","season":"S124"},{"name":"SPICE BLUE","code":"105-56-31","season":"S124"},{"name":"SPRING SKY","code":"120-62-23","season":"S124"},{"name":"STONEWARE","code":"034-62-06","season":"S124"},{"name":"SUN GLOW","code":"023-61-36","season":"S124"},{"name":"TAMARIND","code":"012-41-18","season":"S124"},{"name":"TARO","code":"138-81-07","season":"S124"},{"name":"TEA TREE","code":"050-75-29","season":"S124"},{"name":"WALNUT","code":"024-46-16","season":"S124"},{"name":"WASHED AMBER","code":"035-85-21","season":"S124"},{"name":"WATER CRESS","code":"061-88-11","season":"S124"},{"name":"WHITE PEACH","code":"026-94-43","season":"S124"},{"name":"AMBIENT LIGHT","code":"045-89-11","season":"S224"},{"name":"BLAST RED","code":"011-50-32","season":"S224"},{"name":"BUTTERSCOTCH","code":"035-55-27","season":"S224"},{"name":"CALCIUM","code":"035-88-12","season":"S224"},{"name":"CONCORD GRAPE","code":"137-27-28","season":"S224"},{"name":"COPPER","code":"022-63-24","season":"S224"},{"name":"DARK STONEWARE","code":"039-50-07","season":"S224"},{"name":"DEEP SEA","code":"105-27-15","season":"S224"},{"name":"FLAT TAUPE","code":"022-60-08","season":"S224"},{"name":"EVERGLADE GREEN","code":"054-66-13","season":"S224"},{"name":"FIREFLY","code":"049-86-36","season":"S224"},{"name":"GREAT PLAINS","code":"032-49-15","season":"S224"},{"name":"HERON BLUE","code":"117-47-13","season":"S224"},{"name":"ICE WINE","code":"152-55-06","season":"S224"},{"name":"INFIELD CLAY","code":"018-48-26","season":"S224"},{"name":"INKWELL","code":"124-25-23","season":"S224"},{"name":"LIGHT MUSHROOM","code":"025-62-04","season":"S224"},{"name":"LIGHT SPARROW","code":"022-62-16","season":"S224"},{"name":"MALLARD GREEN","code":"068-48-12","season":"S224"},{"name":"MARSH GREEN","code":"079-26-18","season":"S224"},{"name":"MARSHLAND","code":"046-54-27","season":"S224"},{"name":"MID CENTURY PINK","code":"152-76-11","season":"S224"},{"name":"NATURAL MINT","code":"061-81-06","season":"S224"},{"name":"PALE MOSS","code":"043-82-09","season":"S224"},{"name":"PEACH BLOSSOM","code":"024-80-25","season":"S224"},{"name":"PLUM BROWN","code":"152-26-08","season":"S224"},{"name":"PURPLE FUCHSIA","code":"143-35-32","season":"S224"},{"name":"RELIC BROWN","code":"017-30-20","season":"S224"},{"name":"SAND DUNE","code":"033-75-20","season":"S224"},{"name":"SPARROW","code":"017-49-11","season":"S224"},{"name":"TERRARIUM","code":"106-40-11","season":"S224"},{"name":"ULTRA PINK","code":"001-76-44","season":"S224"},{"name":"ARID STONE","code":"027-58-04","season":"S125"},{"name":"AZURE","code":"114-57-24","season":"S125"},{"name":"BLACK CEMENT","code":"008-24-00","season":"S125"},{"name":"CLEMENTINE","code":"034-81-27","season":"S125"},{"name":"DARK ICE WINE","code":"149-42-06","season":"S125"},{"name":"DEEP PLUM","code":"151-22-09","season":"S125"},{"name":"DOCKSIDE","code":"032-49-04","season":"S125"},{"name":"DRAGON BERRY","code":"155-53-32","season":"S125"},{"name":"DREAM STATE","code":"128-34-13","season":"S125"},{"name":"DRIED APRICOT","code":"030-66-22","season":"S125"},{"name":"DRIFT RED","code":"009-58-31","season":"S125"},{"name":"DUSK SHOWER","code":"125-55-08","season":"S125"},{"name":"ELECTRIC SKY","code":"120-69-22","season":"S125"},{"name":"FADED PLUM","code":"159-31-10","season":"S125"},{"name":"LANDSLIDE","code":"017-56-11","season":"S125"},{"name":"MARMALADE","code":"034-70-33","season":"S125"},{"name":"MELON WATER","code":"061-88-15","season":"S125"},{"name":"MIDNIGHT","code":"126-25-06","season":"S125"},{"name":"MINERAL","code":"053-85-06","season":"S125"},{"name":"NB 103 WHITE","code":"124-91-00","season":"S125"},{"name":"OLIVE JUICE","code":"049-59-24","season":"S125"},{"name":"PARCHMENT","code":"043-89-17","season":"S125"},{"name":"PASSION FRUIT","code":"143-47-32","season":"S125"},{"name":"PEARL GREY","code":"140-75-01","season":"S125"},{"name":"ROSE SUGAR","code":"156-81-08","season":"S125"},{"name":"SEA STONE","code":"117-41-18","season":"S125"},{"name":"SIZZLE","code":"024-63-34","season":"S125"},{"name":"SUNFADE RED","code":"010-64-27","season":"S125"},{"name":"SWEETGRASS","code":"070-75-21","season":"S125"},{"name":"TOFFEE","code":"027-37-21","season":"S125"},{"name":"TWILIGHT HAZE","code":"154-72-07","season":"S125"},{"name":"WOODLAND","code":"041-28-11","season":"S125"},{"name":"ASH WOOD","code":"032-81-14","season":"S225"},{"name":"ALPINE GREEN","code":"062-48-28","season":"S225"},{"name":"BAKED CLAY","code":"027-51-19","season":"S225"},{"name":"BAROQUE GOLD","code":"040-60-29","season":"S225"},{"name":"BISQUE","code":"028-80-06","season":"S225"},{"name":"BLUE GEMSTONE","code":"120-32-36","season":"S225"},{"name":"BLUE OYSTER","code":"126-25-20","season":"S225"},{"name":"BOULDER","code":"040-60-10","season":"S225"},{"name":"DARK ALPINE GREEN","code":"062-35-13","season":"S225"},{"name":"DARK SHORELINE BLUE","code":"118-33-13","season":"S225"},{"name":"DESERT CLAY","code":"030-69-10","season":"S225"},{"name":"DRIED ORANGE","code":"023-73-21","season":"S225"},{"name":"EARTH SHADOW","code":"017-43-06","season":"S225"},{"name":"FLARE","code":"013-61-28","season":"S225"},{"name":"FROSTED GLASS","code":"112-82-07","season":"S225"},{"name":"GALAXY BLUE","code":"120-27-24","season":"S225"},{"name":"GARTER SNAKE","code":"056-64-06","season":"S225"},{"name":"HAY","code":"038-76-18","season":"S225"},{"name":"INDOOR COURT","code":"028-67-18","season":"S225"},{"name":"LAB GREEN","code":"069-88-25","season":"S225"},{"name":"MILK VIOLET","code":"136-81-12","season":"S225"},{"name":"MONARCH BURGUNDY","code":"008-26-17","season":"S225"},{"name":"MOSAIC GREEN","code":"071-65-06","season":"S225"},{"name":"PEACH NECTAR","code":"018-65-21","season":"S225"},{"name":"PERMAFROST","code":"034-89-05","season":"S225"},{"name":"PINK TAFFY","code":"154-63-12","season":"S225"},{"name":"RAW LEATHER","code":"031-45-11","season":"S225"},{"name":"SHIPYARD","code":"035-73-04","season":"S225"},{"name":"SHORELINE BLUE","code":"119-45-12","season":"S225"},{"name":"SIENNA","code":"021-48-27","season":"S225"},{"name":"STILL WATER","code":"113-58-13","season":"S225"},{"name":"URGENT RED","code":"012-64-46","season":"S225"},{"name":"WINTER GRASS","code":"044-82-17","season":"S225"},{"name":"WOODSHOP","code":"020-39-25","season":"S225"},{"name":"CAROLINA BLUE","code":"118-61-25","season":"S225"},{"name":"AFTERGLOW","code":"058-99-35","season":"S126"},{"name":"ALKALINE GREEN","code":"053-89-50","season":"S126"},{"name":"APOLLO GOLD","code":"043-65-31","season":"S126"},{"name":"BIG TEAL","code":"101-43-10","season":"S126"},{"name":"BLUE BIRD","code":"120-42-32","season":"S126"},{"name":"BOYSENBERRY","code":"134-25-13","season":"S126"},{"name":"CANDIED VIOLET","code":"138-47-12","season":"S126"},{"name":"CINNAMON","code":"018-43-24","season":"S126"},{"name":"CLOUD BLUE","code":"105-75-12","season":"S126"},{"name":"CORTADO","code":"024-35-06","season":"S126"},{"name":"DEEP END","code":"078-71-25","season":"S126"},{"name":"DOUBLE BUBBLE","code":"003-68-23","season":"S126"},{"name":"DRY LIME","code":"056-80-19","season":"S126"},{"name":"ELECTRIC PURPLE","code":"131-42-31","season":"S126"},{"name":"FAIRWEATHER BLUE","code":"124-49-17","season":"S126"},{"name":"FIRE CRACKER","code":"009-44-36","season":"S126"},{"name":"GLINT BLUE","code":"105-89-06","season":"S126"},{"name":"LONE STAR GREY","code":"067-69-01","season":"S126"},{"name":"MAGIC BLUE","code":"121-35-17","season":"S126"},{"name":"MEDUSA GREEN","code":"094-26-10","season":"S126"},{"name":"NEPTUNE GREY","code":"138-39-02","season":"S126"},{"name":"OREGANO","code":"059-52-10","season":"S126"},{"name":"OXFORD BLUE","code":"120-76-08","season":"S126"},{"name":"PINK HEAT","code":"148-62-42","season":"S126"},{"name":"PINK SALT","code":"157-90-05","season":"S126"},{"name":"PINK SATIN","code":"150-55-29","season":"S126"},{"name":"PUMPERNICKEL","code":"020-25-10","season":"S126"},{"name":"PUNCH YELLOW","code":"041-96-51","season":"S126"},{"name":"QUICKSAND","code":"037-61-13","season":"S126"},{"name":"RED ROCK","code":"010-40-13","season":"S126"},{"name":"SALT WATER","code":"102-45-08","season":"S126"},{"name":"SEA MOSS","code":"049-50-23","season":"S126"},{"name":"SHADOW BLUE","code":"115-38-04","season":"S126"},{"name":"SHADOW RED","code":"010-36-27","season":"S126"},{"name":"SHERBERT","code":"031-85-14","season":"S126"},{"name":"STAR BURST","code":"041-84-28","season":"S126"},{"name":"STUCCO","code":"033-49-16","season":"S126"},{"name":"TAFFY BLUE","code":"100-64-14","season":"S126"},{"name":"TANGERINE HEAT","code":"015-65-41","season":"S126"},{"name":"THUNDER BROWN","code":"029-44-05","season":"S126"},{"name":"TOASTED SESAME","code":"034-75-11","season":"S126"},{"name":"TORNADO","code":"030-37-02","season":"S126"},{"name":"TRUFFLE SALT","code":"159-63-02","season":"S126"},{"name":"UTILITY GREEN","code":"059-40-11","season":"S126"},{"name":"WAKAME","code":"045-36-09","season":"S126"},{"name":"ALABASTER","code":"036-82-16","season":"S226"},{"name":"ALTITUDE","code":"105-53-30","season":"S226"},{"name":"AMBER HAZE","code":"032-72-30","season":"S226"},{"name":"ANALOG BLUE","code":"115-57-21","season":"S226"},{"name":"BARK","code":"035-42-14","season":"S226"},{"name":"BASIL OIL","code":"040-47-24","season":"S226"},{"name":"BAYBERRY","code":"068-55-00","season":"S226"},{"name":"BLUE GLAZE","code":"100-64-21","season":"S226"},{"name":"BREAKFAST TEA","code":"029-34-19","season":"S226"},{"name":"CHERRY LEATHER","code":"006-25-08","season":"S226"},{"name":"CIDER","code":"028-54-27","season":"S226"},{"name":"DARK NIGHT","code":"134-20-03","season":"S226"},{"name":"DIGITAL MIST","code":"133-61-04","season":"S226"},{"name":"ENOKI","code":"040-85-20","season":"S226"},{"name":"FAN BLUE","code":"113-53-28","season":"S226"},{"name":"FAST TRACK","code":"008-35-06","season":"S226"},{"name":"FENNEL SEED","code":"050-87-20","season":"S226"},{"name":"FIELD GREEN","code":"051-72-27","season":"S226"},{"name":"FRESH AIR","code":"127-83-02","season":"S226"},{"name":"GUMDROP","code":"026-76-32","season":"S226"},{"name":"HORIZON GREY","code":"146-76-03","season":"S226"},{"name":"HOT TOMATO","code":"015-40-30","season":"S226"},{"name":"LIGHT MARS YELLOW","code":"038-75-26","season":"S226"},{"name":"LIGHT ZINC BLUE","code":"109-73-01","season":"S226"},{"name":"MAPLE","code":"017-36-21","season":"S226"},{"name":"MARS YELLOW","code":"041-65-28","season":"S226"},{"name":"METEORITE","code":"130-36-04","season":"S226"},{"name":"MINT WATER","code":"072-85-04","season":"S226"},{"name":"MULLED WINE","code":"159-23-15","season":"S226"},{"name":"NORDIC GREEN","code":"076-24-10","season":"S226"},{"name":"NORTH SEA","code":"107-36-24","season":"S226"},{"name":"OFF-LINE GREY","code":"142-49-03","season":"S226"},{"name":"OUTFIELD","code":"072-45-16","season":"S226"},{"name":"PEBBLE","code":"006-48-07","season":"S226"},{"name":"PINK CHALK","code":"002-75-10","season":"S226"},{"name":"PINK ERASER","code":"152-55-21","season":"S226"},{"name":"PINK LEMONADE","code":"012-77-19","season":"S226"},{"name":"PODIUM RED","code":"008-26-26","season":"S226"},{"name":"SATSUMA ORANGE","code":"031-89-56","season":"S226"},{"name":"SMOKED VIOLET","code":"131-74-12","season":"S226"},{"name":"SPORT GREEN","code":"050-40-14","season":"S226"},{"name":"STREAMSONG","code":"107-31-15","season":"S226"},{"name":"ZINC BLUE","code":"115-52-06","season":"S226"},{"name":"ACRYLIC BLUE","code":"117-46-30","season":"S127"},{"name":"ACRYLIC ORANGE","code":"018-57-34","season":"S127"},{"name":"ACRYLIC PINK","code":"154-48-32","season":"S127"},{"name":"BERRY SODA","code":"138-70-21","season":"S127"},{"name":"BLACK RUBY","code":"154-22-12","season":"S127"},{"name":"BLUE LINE","code":"125-23-25","season":"S127"},{"name":"BOTTLE GREEN","code":"054-31-13","season":"S127"},{"name":"BOYLSTON GREY","code":"039-75-01","season":"S127"},{"name":"BROWNSTONE","code":"008-32-14","season":"S127"},{"name":"BURNT TOAST","code":"022-30-08","season":"S127"},{"name":"CASHEW LEATHER","code":"040-75-14","season":"S127"},{"name":"CHERRY BLAST","code":"007-46-37","season":"S127"},{"name":"COASTAL DRIFT","code":"079-81-07","season":"S127"},{"name":"COCONUT SUGAR","code":"028-60-16","season":"S127"},{"name":"COPPER PINK","code":"015-61-20","season":"S127"},{"name":"DARK EUCALYPTUS","code":"078-44-00","season":"S127"},{"name":"DARK IVY VINE","code":"071-26-02","season":"S127"},{"name":"DARK SALT WATER","code":"098-31-10","season":"S127"},{"name":"DARK TWILIGHT HAZE","code":"001-50-09","season":"S127"},{"name":"DESERT PAINT","code":"010-47-17","season":"S127"},{"name":"DIJON","code":"042-70-24","season":"S127"},{"name":"ELECTRO-LITE","code":"052-98-54","season":"S127"},{"name":"EUCALYPTUS","code":"071-56-02","season":"S127"},{"name":"FADED POPPY","code":"023-70-28","season":"S127"},{"name":"FJORD BLUE","code":"114-72-07","season":"S127"},{"name":"FLOWSTATE BLUE","code":"097-84-12","season":"S127"},{"name":"GLAZE","code":"022-84-07","season":"S127"},{"name":"HOT SPOT","code":"024-80-45","season":"S127"},{"name":"ICED JADE","code":"070-90-34","season":"S127"},{"name":"ICY BREEZE","code":"086-87-06","season":"S127"},{"name":"IVY VINE","code":"068-33-02","season":"S127"},{"name":"LIGHT ACRYLIC BLUE","code":"118-69-22","season":"S127"},{"name":"LIGHT ARCYLIC PINK","code":"151-73-22","season":"S127"},{"name":"LIGHT BOYLSTON GREY","code":"061-81-01","season":"S127"},{"name":"LIGHT COCONUT SUGAR","code":"028-68-12","season":"S127"},{"name":"LIGHT FADED POPPY","code":"022-79-25","season":"S127"},{"name":"LIGHT SHADOW BLUE","code":"111-59-06","season":"S127"},{"name":"LIME FIZZ","code":"050-89-28","season":"S127"},{"name":"LUNAR DUST","code":"028-47-02","season":"S127"},{"name":"MINT FROST","code":"057-88-04","season":"S127"},{"name":"MINT WHIP","code":"056-90-16","season":"S127"},{"name":"ORANGE FROST","code":"024-86-12","season":"S127"},{"name":"ORCHID","code":"141-60-26","season":"S127"},{"name":"ORCHID AIR","code":"144-82-09","season":"S127"},{"name":"OXIDIZED GREEN","code":"044-61-17","season":"S127"},{"name":"OXYGEN","code":"116-85-09","season":"S127"},{"name":"PINK FIZZ","code":"152-85-11","season":"S127"},{"name":"PINK LIGHT","code":"158-80-45","season":"S127"},{"name":"POLLEN","code":"040-85-15","season":"S127"},{"name":"POMELO","code":"046-80-31","season":"S127"},{"name":"PURPLE CANVAS","code":"140-26-22","season":"S127"},{"name":"RAINSHADOW","code":"127-48-17","season":"S127"},{"name":"RED VELVET","code":"156-27-20","season":"S127"},{"name":"ROSE MIST","code":"159-80-10","season":"S127"},{"name":"SEA GLASS","code":"061-76-02","season":"S127"},{"name":"SOUR GRAPE","code":"141-38-14","season":"S127"},{"name":"STAINED ASH","code":"037-50-13","season":"S127"},{"name":"STERLING BLUE","code":"117-32-06","season":"S127"},{"name":"TIDAL SHIFT","code":"096-61-14","season":"S127"},{"name":"TOURMALINE","code":"078-84-16","season":"S127"},{"name":"UNAGI","code":"035-36-06","season":"S127"},{"name":"VIOLET FUZZY","code":"142-69-10","season":"S127"},{"name":"VIVID COBALT","code":"122-32-36","season":"S127"},{"name":"BACK BAY","code":"118-26-19","season":"S227"},{"name":"BAY STATE","code":"094-29-07","season":"S227"},{"name":"BEACON HILL","code":"005-29-22","season":"S227"},{"name":"CAMBRIDGE BURGUNDY","code":"004-23-16","season":"S227"},{"name":"CHALK LIME","code":"056-85-10","season":"S227"},{"name":"CYBER PINK","code":"149-67-44","season":"S227"},{"name":"DARK SOIL","code":"024-21-05","season":"S227"},{"name":"DUNE","code":"037-58-08","season":"S227"},{"name":"ECHO VIOLET","code":"135-43-08","season":"S227"},{"name":"ETHEREAL","code":"117-71-18","season":"S227"},{"name":"FIELD STONE","code":"041-65-11","season":"S227"},{"name":"FROSTED PLUM","code":"147-50-12","season":"S227"},{"name":"GLIDE","code":"101-83-06","season":"S227"},{"name":"GLOW WORM","code":"046-89-20","season":"S227"},{"name":"GREEN SHOOTS","code":"053-75-18","season":"S227"},{"name":"HARVEST","code":"024-50-32","season":"S227"},{"name":"IRON OXIDE","code":"023-38-24","season":"S227"},{"name":"KELP","code":"059-43-01","season":"S227"},{"name":"LILAC AIR","code":"134-85-05","season":"S227"},{"name":"LILAC FOG","code":"144-71-05","season":"S227"},{"name":"LUCENT PINK","code":"151-49-41","season":"S227"},{"name":"MERLOT","code":"150-29-20","season":"S227"},{"name":"MEYER LEMON","code":"045-84-32","season":"S227"},{"name":"MUSTARD SEED","code":"035-64-26","season":"S227"},{"name":"MYSTIC RIVER","code":"108-31-12","season":"S227"},{"name":"OAK BLUFFS","code":"105-65-12","season":"S227"},{"name":"OFF ROAD","code":"019-29-05","season":"S227"},{"name":"ORANGE DROP","code":"023-61-42","season":"S227"},{"name":"PEAR EXTRACT","code":"051-81-30","season":"S227"},{"name":"RACER","code":"115-49-26","season":"S227"},{"name":"RED LINE","code":"008-33-31","season":"S227"},{"name":"ROYAL MOSS","code":"040-36-11","season":"S227"},{"name":"SAGE FOG","code":"061-83-02","season":"S227"},{"name":"SHADOW LEAF","code":"059-56-02","season":"S227"},{"name":"STILLNESS","code":"136-55-02","season":"S227"},{"name":"STORM GREY","code":"046-75-00","season":"S227"},{"name":"TAILORED GREY","code":"000-64-00","season":"S227"},{"name":"TECH PINK","code":"160-71-23","season":"S227"},{"name":"UNION BRICK","code":"013-30-20","season":"S227"},{"name":"WILLOW","code":"049-60-06","season":"S227"},{"name":"RITUAL BLUE","code":"122-31-26","season":"S227"},{"name":"DARK GLIDE","code":"101-77-07","season":"S227"},{"name":"BLACK IRIS","code":"124-26-07 EVG","season":"S227"},{"name":"BOYLSTON BLUE","code":"115-31-19 EVG","season":"S227"},{"name":"CEMENT","code":"024-55-01 EVG","season":"S227"},{"name":"CR GREY","code":"061-58-00 EVG","season":"S227"},{"name":"DEEP TAUPE","code":"017-39-06 EVG","season":"S227"},{"name":"ENCAP GREY","code":"028-45-00 EVG","season":"S227"},{"name":"INSIGNIA BLUE","code":"118-28-13 EVG","season":"S227"},{"name":"LIGHT EVERETT GREY","code":"054-85-01 EVG","season":"S227"},{"name":"LIGHT SHARK SKIN","code":"034-74-02 EVG","season":"S227"},{"name":"MOONSTRUCK","code":"031-77-03 EVG","season":"S227"},{"name":"SCARLET RED","code":"011-27-26 EVG","season":"S227"},{"name":"SHARKSKIN","code":"022-57-02 EVG","season":"S227"},{"name":"SILVER SCONCE","code":"152-64-00 EVG","season":"S227"},{"name":"ACADIA","code":"046-88-24","season":"S128"},{"name":"BARLEY TEA","code":"029-49-16","season":"S128"},{"name":"BEEPER BLUE","code":"123-69-08","season":"S128"},{"name":"BERKSHIRE GREEN","code":"060-45-01","season":"S128"},{"name":"BUOY","code":"012-56-12","season":"S128"},{"name":"CAMPUS GREEN","code":"046-39-09","season":"S128"},{"name":"CHAPEL OAK","code":"022-41-13","season":"S128"},{"name":"CHARLES RIVER BLUE","code":"113-74-16","season":"S128"},{"name":"CHOCOLATE CHUNK","code":"019-27-10","season":"S128"},{"name":"CLUB BLUE","code":"108-86-10","season":"S128"},{"name":"COMMONWEALTH GREY","code":"031-78-00","season":"S128"},{"name":"COURTYARD BRICK","code":"013-30-24","season":"S128"},{"name":"CREST TEAL","code":"076-86-07","season":"S128"},{"name":"CROQUET GREEN","code":"051-61-04","season":"S128"},{"name":"DARK BERKSHIRE GREEN","code":"051-36-01","season":"S128"},{"name":"DUNE GRASS","code":"045-71-19","season":"S128"},{"name":"HEIRLOOM PEACH","code":"022-77-21","season":"S128"},{"name":"HOME TEAM RED","code":"001-35-31","season":"S128"},{"name":"IVY LEAGUE GOLD","code":"039-74-32","season":"S128"},{"name":"LANDLINE GREY","code":"040-55-01","season":"S128"},{"name":"LEGACY BLUE","code":"114-47-08","season":"S128"},{"name":"LIGHTHOUSE","code":"037-89-13","season":"S128"},{"name":"LIMESTONE","code":"046-84-14","season":"S128"},{"name":"MICRO GREEN","code":"055-87-30","season":"S128"},{"name":"MYSTIC FOG","code":"052-82-04","season":"S128"},{"name":"NAHANT SKY","code":"085-83-16","season":"S128"},{"name":"NOR'EASTER TEAL","code":"096-41-11","season":"S128"},{"name":"OVERTIME PINK","code":"003-56-26","season":"S128"},{"name":"PARQUET","code":"032-60-18","season":"S128"},{"name":"PATINA","code":"099-56-08","season":"S128"},{"name":"PETRICHOR BLUE","code":"128-23-10","season":"S128"},{"name":"POWDERED QUARTZ","code":"160-71-05","season":"S128"},{"name":"REGATTA RED","code":"005-45-23","season":"S128"},{"name":"SUNSET RUN","code":"013-80-45","season":"S128"},{"name":"TAILGATE","code":"037-95-56","season":"S128"},{"name":"TRACK MEET","code":"157-27-22","season":"S128"},{"name":"TUMBLED QUARTZ","code":"008-41-09","season":"S128"},{"name":"UNIFORM GREEN","code":"043-61-08","season":"S128"},{"name":"WATERPOLO BLUE","code":"094-79-25","season":"S128"},{"name":"SHALE","code":"120-65-00","season":"S128"},{"name":"AYER MILL RED","code":"014-27-19","season":"S228"},{"name":"AZUKI BEAN","code":"146-40-21","season":"S228"},{"name":"BEANTOWN","code":"013-57-06","season":"S228"},{"name":"BLUEPOINT","code":"097-88-14","season":"S228"},{"name":"BRIGHT CERISE","code":"006-61-45","season":"S228"},{"name":"CHOCOLATE CITY","code":"022-36-07","season":"S228"},{"name":"DARK RIVER BIRCH","code":"031-43-04","season":"S228"},{"name":"DEWY MOSS","code":"037-40-08","season":"S228"},{"name":"FOXGLOVE","code":"144-57-41","season":"S228"},{"name":"FUNFETTI","code":"004-87-40","season":"S228"},{"name":"GANACHE","code":"012-24-10","season":"S228"},{"name":"HARWICH BLUE","code":"117-32-21","season":"S228"},{"name":"HEMLOCK","code":"077-40-07","season":"S228"},{"name":"HONEY LOCUST","code":"037-77-22","season":"S228"},{"name":"HYACIANTH","code":"144-58-26","season":"S228"},{"name":"HYDRANGEA","code":"148-30-21","season":"S228"},{"name":"LAVENDER MIST","code":"137-78-04","season":"S228"},{"name":"LIGHT BEEPER BLUE","code":"123-79-06","season":"S228"},{"name":"LIGHT RIVER BIRCH","code":"023-77-02","season":"S228"},{"name":"MILL POND","code":"080-84-27","season":"S228"},{"name":"NEW MOON","code":"142-29-08","season":"S228"},{"name":"PEACH WATER","code":"023-90-06","season":"S228"},{"name":"PEACOCK BLUE","code":"118-42-35","season":"S228"},{"name":"PEMBROKE","code":"078-48-15","season":"S228"},{"name":"PINK GLEAM","code":"005-82-17","season":"S228"},{"name":"RED MAPLE","code":"008-44-36","season":"S228"},{"name":"RIVER BIRCH","code":"020-61-02","season":"S228"},{"name":"ROYAL INK","code":"146-35-07","season":"S228"},{"name":"SEAPORT BLUE","code":"121-42-19","season":"S228"},{"name":"SOLARIUM","code":"038-86-20","season":"S228"},{"name":"SOUR CANDY","code":"062-99-42","season":"S228"},{"name":"SUNBEAM","code":"031-93-46","season":"S228"},{"name":"ULTRA PINK GLEAM","code":"011-87-11","season":"S228"},{"name":"VINTAGE VIOLET","code":"148-50-05","season":"S228"},{"name":"WATCH HILL","code":"023-66-08","season":"S228"},{"name":"WOODS HOLE","code":"056-89-11","season":"S228"},{"name":"AFTERGLOW","code":"058-99-35 AC CORE","season":"S228"},{"name":"BLAZE ORANGE","code":"018-70-51 AC CORE","season":"S228"},{"name":"BRIGHT LAPIS","code":"123-50-40 AC CORE","season":"S228"},{"name":"ELECTRIC INDIGO","code":"131-48-42 AC CORE","season":"S228"},{"name":"ELECTRIC RED","code":"012-55-44 AC CORE","season":"S228"},{"name":"HI-LITE","code":"054-99-60 AC CORE","season":"S228"},{"name":"HOT MARIGOLD","code":"026-87-66 AC CORE","season":"S228"},{"name":"HOT SPOT","code":"024-80-45 AC CORE","season":"S228"},{"name":"ULTRA PINK","code":"001-76-44 AC CORE","season":"S228"},{"name":"ULTRA TURF","code":"061-90-51 AC CORE","season":"S228"},{"name":"VIVID COBALT","code":"122-32-36 AC CORE","season":"S228"}];
+
+  const VERIFIED_COLORO_HEX = {
+    '147-64-24': '#de88b9', // RASPBERRY
+    '147-82-14': '#eba8c8', // LIGHT RASPBERRY
+    '152-64-30': '#f45d96', // SIGNAL PINK
+    '134-52-27': '#8b5fbf', // VIOLET CRUSH
+    '145-17-00': '#18181b', // BLACK
+    '000-27-00': '#34363b', // BLACKTOP
+    '000-47-00': '#6b7078', // HARBOR GREY
+    '000-55-00': '#838890', // SLATE GREY
+    '000-68-00': '#a8aeb6', // RAINCLOUD
+    '000-73-00': '#b8bdc4', // BRIGHTON GREY
+    '017-79-00': '#cbcaca', // GREY MATTER
+    '010-35-35': '#9e2332', // TEAM RED
+    '127-48-17': '#4b5b73', // RAINSHADOW
+    '055-87-30': '#4eb86b'  // MICRO GREEN
+  };
+
+  // Convert Coloro HHH-LL-CC (Hue 1..160, Lightness 0..99, Chroma 0..99) to sRGB Hex
+  function coloroCodeToHex(code) {
+    const clean = String(code || '').trim();
+    if (VERIFIED_COLORO_HEX[clean]) return VERIFIED_COLORO_HEX[clean];
+    const m = clean.match(/^(\d{3})-(\d{2})-(\d{2})$/);
+    if (!m) return null;
+
+    const H = Number(m[1]);
+    const L = Number(m[2]);
+    const C = Number(m[3]);
+
+    // Achromatic neutral (Chroma === 0)
+    if (C === 0) {
+      const v = Math.round(Math.max(12, Math.min(252, (L / 99) * 255)));
+      const h = v.toString(16).padStart(2, '0');
+      return `#${h}${h}${h}`;
+    }
+
+    // Map Coloro 160-step hue circle to perceptual CIE LCh hue angle (degrees)
+    // Coloro anchors: 001=Red(~18deg), 020=Orange(~50deg), 042=Yellow(~92deg),
+    // 068=Green(~145deg), 095=Cyan/Teal(~195deg), 122=Blue(~258deg), 142=Violet(~305deg), 155=Magenta/Pink(~342deg)
+    const anchors = [
+      [0, 15], [10, 26], [20, 50], [32, 74], [44, 96], [58, 124],
+      [70, 150], [88, 185], [104, 218], [120, 255], [134, 288], [147, 326], [160, 375]
+    ];
+    let deg = 0;
+    for (let i = 0; i < anchors.length - 1; i++) {
+      const [h0, d0] = anchors[i];
+      const [h1, d1] = anchors[i + 1];
+      if (H >= h0 && H <= h1) {
+        const t = (H - h0) / Math.max(1, h1 - h0);
+        deg = d0 + t * (d1 - d0);
+        break;
+      }
+    }
+
+    // CIE LCh -> CIE Lab -> XYZ (D65) -> linear sRGB -> gamma-corrected sRGB
+    const Lstar = Math.max(5, Math.min(98, L * 0.96 + 2));
+    const Cstar = C * 1.45;
+    const rad = (deg * Math.PI) / 180;
+    const a = Cstar * Math.cos(rad);
+    const b = Cstar * Math.sin(rad);
+
+    const fy = (Lstar + 16) / 116;
+    const fx = a / 500 + fy;
+    const fz = fy - b / 200;
+
+    const invF = (t) => (t > 0.206893 ? t * t * t : (t - 16 / 116) / 7.787);
+    const X = 0.95047 * invF(fx);
+    const Y = 1.00000 * invF(fy);
+    const Z = 1.08883 * invF(fz);
+
+    let rLin =  3.2406 * X - 1.5372 * Y - 0.4986 * Z;
+    let gLin = -0.9689 * X + 1.8758 * Y + 0.0415 * Z;
+    let bLin =  0.0557 * X - 0.2040 * Y + 1.0570 * Z;
+
+    const gamma = (u) => {
+      const clamped = Math.max(0, Math.min(1, u));
+      return clamped <= 0.0031308
+        ? 12.92 * clamped
+        : 1.055 * Math.pow(clamped, 1 / 2.4) - 0.055;
+    };
+
+    const r = Math.round(gamma(rLin) * 255);
+    const g = Math.round(gamma(gLin) * 255);
+    const bl = Math.round(gamma(bLin) * 255);
+    return '#' + [r, g, bl].map(v => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('');
+  }
+
+  const byCodeMap = new Map();
+  const byNameMap = new Map();
+  const enrichedCatalog = COLORO_CATALOG_DATA.map(entry => {
+    const hex = coloroCodeToHex(entry.code) || '#475569';
+    const item = { name: entry.name, code: entry.code, season: entry.season, hex };
+    if (!byCodeMap.has(entry.code)) byCodeMap.set(entry.code, item);
+    if (!byNameMap.has(entry.name)) byNameMap.set(entry.name, item);
+    return item;
+  });
+
+  function lookupColoroByCode(code) {
+    return byCodeMap.get(String(code || '').trim()) || null;
+  }
+
+  function lookupColoroByName(name) {
+    const clean = String(name || '').trim().toUpperCase();
+    if (!clean) return null;
+    if (byNameMap.has(clean)) return byNameMap.get(clean);
+    return enrichedCatalog.find(it => it.name === clean) || null;
+  }
+
+  function lookupColoroAny(query) {
+    const q = String(query || '').trim().toUpperCase();
+    if (!q) return null;
+    const codeMatch = q.match(/(\d{3}-\d{2}-\d{2})/);
+    if (codeMatch) {
+      const byC = lookupColoroByCode(codeMatch[1]);
+      if (byC) return byC;
+    }
+    const namePart = q.split('/')[0].trim();
+    return lookupColoroByName(namePart);
+  }
+
+  function hexToRgbTuple(hex) {
+    const clean = String(hex || '').trim().replace(/^#/, '');
+    if (!/^[0-9a-fA-F]{6}$/.test(clean)) return null;
+    return [
+      parseInt(clean.slice(0, 2), 16),
+      parseInt(clean.slice(2, 4), 16),
+      parseInt(clean.slice(4, 6), 16)
+    ];
+  }
+
+  function lookupNearestColoroByHex(hex) {
+    const target = hexToRgbTuple(hex);
+    if (!target) return null;
+    let best = null;
+    let bestDist = Infinity;
+    for (const entry of enrichedCatalog) {
+      const rgb = hexToRgbTuple(entry.hex);
+      if (!rgb) continue;
+      const rmean = (target[0] + rgb[0]) / 2;
+      const dr = target[0] - rgb[0];
+      const dg = target[1] - rgb[1];
+      const db = target[2] - rgb[2];
+      const dist = Math.sqrt(
+        (2 + rmean / 256) * dr * dr +
+        4 * dg * dg +
+        (2 + (255 - rmean) / 256) * db * db
+      );
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = entry;
+      }
+    }
+    return best;
+  }
+
+  window.COLORO_CATALOG = enrichedCatalog;
+  window.coloroCodeToHex = coloroCodeToHex;
+  window.lookupColoroByCode = lookupColoroByCode;
+  window.lookupColoroByName = lookupColoroByName;
+  window.lookupColoroAny = lookupColoroAny;
+  window.lookupNearestColoroByHex = lookupNearestColoroByHex;
+})();
+</script>
+  <script>/* ==========================================================================
+   SPP SOCKLINER MAKER — ZERO-DEPENDENCY TECHPACK PICTURE & COLORO AUTO-CROPPER
+   Automatically extracts & crops BOTH:
+   1) The Sockliner Picture (heel contour + logo artwork) from the techpack
+   2) The Coloro Swatch bar (Color name + COLORO code + color fill) from the techpack
+   Supports vector PDF techpacks, embedded PDF images, and techpack page screenshots.
+   ========================================================================== */
+
+(function () {
+  'use strict';
+
+  async function inflateZlibStream(uint8) {
+    if (typeof DecompressionStream === 'undefined') return null;
+    for (const fmt of ['deflate', 'deflate-raw']) {
+      try {
+        const ds = new DecompressionStream(fmt);
+        const writer = ds.writable.getWriter();
+        writer.write(uint8);
+        writer.close();
+        const reader = ds.readable.getReader();
+        const chunks = [];
+        let total = 0;
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          total += value.length;
+        }
+        const out = new Uint8Array(total);
+        let offset = 0;
+        for (const ch of chunks) {
+          out.set(ch, offset);
+          offset += ch.length;
+        }
+        return out;
+      } catch (e) {
+        // try next framing
+      }
+    }
+    return null;
+  }
+
+  function decodePdfLiteralString(raw) {
+    let out = '';
+    for (let i = 0; i < raw.length; i++) {
+      const ch = raw[i];
+      if (ch === '\\' && i + 1 < raw.length) {
+        const nxt = raw[++i];
+        if (nxt === 'n') out += '\n';
+        else if (nxt === 'r') out += '\r';
+        else if (nxt === 't') out += '\t';
+        else if (nxt === 'b') out += '\b';
+        else if (nxt === 'f') out += '\f';
+        else if (nxt === '(' || nxt === ')' || nxt === '\\') out += nxt;
+        else if (/[0-7]/.test(nxt)) {
+          let oct = nxt;
+          if (i + 1 < raw.length && /[0-7]/.test(raw[i + 1])) oct += raw[++i];
+          if (i + 1 < raw.length && /[0-7]/.test(raw[i + 1])) oct += raw[++i];
+          const code = parseInt(oct, 8);
+          out += (code === 31 || code === 173) ? '-' : String.fromCharCode(code);
+        } else {
+          out += nxt;
+        }
+      } else {
+        const code = ch.charCodeAt(0);
+        if (code === 31 || code === 173) out += '-';
+        else if (code === 146 || code === 145) out += "'";
+        else if (code === 147 || code === 148) out += '"';
+        else out += ch;
+      }
+    }
+    return out;
+  }
+
+  function decodePdfHexString(hex) {
+    const clean = hex.replace(/\s+/g, '');
+    if (!clean) return '';
+    if (/^feff/i.test(clean) && clean.length >= 8) {
+      let s = '';
+      for (let i = 4; i + 3 < clean.length; i += 4) {
+        s += String.fromCharCode(parseInt(clean.slice(i, i + 4), 16));
+      }
+      return s;
+    }
+    let s = '';
+    const padded = clean.length % 2 === 1 ? clean + '0' : clean;
+    for (let i = 0; i < padded.length; i += 2) {
+      const code = parseInt(padded.slice(i, i + 2), 16);
+      if (code === 31 || code === 173) s += '-';
+      else if (code >= 32 && code <= 126) s += String.fromCharCode(code);
+    }
+    return s;
+  }
+
+  function cmykToHex(c, m, y, k) {
+    const r = Math.round(255 * (1 - Math.min(1, c * 0.92 + k * 0.85)) * (1 - k * 0.15));
+    const g = Math.round(255 * (1 - Math.min(1, m * 0.95 + k * 0.85)) * (1 - k * 0.15));
+    const b = Math.round(255 * (1 - Math.min(1, y * 0.92 + k * 0.85)) * (1 - k * 0.15));
+    return '#' + [r, g, b].map(v => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('');
+  }
+
+  function rgbToHex(r, g, b) {
+    return '#' + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v * 255))).toString(16).padStart(2, '0')).join('');
+  }
+
+  function parsePositionedTextFromStream(decText, objNum) {
+    const runs = [];
+    const btRe = /BT([\s\S]*?)ET/g;
+    let btm;
+    while ((btm = btRe.exec(decText)) !== null) {
+      const block = btm[1];
+      let curX = 0;
+      let curY = 0;
+      const lines = block.split(/\r?\n/);
+      for (const line of lines) {
+        const tm = line.match(/([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+Tm\b/);
+        if (tm) {
+          curX = parseFloat(tm[5]) || 0;
+          curY = parseFloat(tm[6]) || 0;
+        }
+        const td = line.match(/([-\d.]+)\s+([-\d.]+)\s+T[dD]\b/);
+        if (td) {
+          curX += parseFloat(td[1]) || 0;
+          curY += parseFloat(td[2]) || 0;
+        }
+
+        const tjArr = line.match(/\[([\s\S]*?)\]\s*TJ\b/);
+        if (tjArr) {
+          const strParts = tjArr[1].match(/\((?:\\.|[^\\()])*\)|<[0-9a-fA-F\s]+>/g) || [];
+          let combined = '';
+          for (const sp of strParts) {
+            if (sp.startsWith('(')) combined += decodePdfLiteralString(sp.slice(1, -1));
+            else if (sp.startsWith('<')) combined += decodePdfHexString(sp.slice(1, -1));
+          }
+          if (combined.trim()) {
+            runs.push({ objNum, x: curX, y: curY, text: combined });
+          }
+          continue;
+        }
+
+        const tjSingle = line.match(/\(((?:\\.|[^\\()])*)\)\s*Tj\b/);
+        if (tjSingle) {
+          const txt = decodePdfLiteralString(tjSingle[1]);
+          if (txt.trim()) {
+            runs.push({ objNum, x: curX, y: curY, text: txt });
+          }
+          continue;
+        }
+
+        const tjHex = line.match(/<([0-9a-fA-F\s]+)>\s*Tj\b/);
+        if (tjHex) {
+          const txt = decodePdfHexString(tjHex[1]);
+          if (txt.trim()) {
+            runs.push({ objNum, x: curX, y: curY, text: txt });
+          }
+        }
+      }
+    }
+    return runs;
+  }
+
+  function extractSwatchRectFills(decText) {
+    const rects = [];
+    let curFillHex = null;
+    const lines = decText.split(/\r?\n/);
+    for (let i = 0; i < lines.length; i++) {
+      const ln = lines[i].trim();
+      const cmyk = ln.match(/^([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+k$/);
+      if (cmyk) {
+        const c = parseFloat(cmyk[1]);
+        const m = parseFloat(cmyk[2]);
+        const y = parseFloat(cmyk[3]);
+        const k = parseFloat(cmyk[4]);
+        if (!(c === 0 && m === 0 && y === 0 && (k === 0 || k === 1))) {
+          curFillHex = cmykToHex(c, m, y, k);
+        } else {
+          curFillHex = null;
+        }
+        continue;
+      }
+      const rgb = ln.match(/^([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+rg$/);
+      if (rgb) {
+        const r = parseFloat(rgb[1]);
+        const g = parseFloat(rgb[2]);
+        const b = parseFloat(rgb[3]);
+        if (!(r > 0.96 && g > 0.96 && b > 0.96)) {
+          curFillHex = rgbToHex(r, g, b);
+        } else {
+          curFillHex = null;
+        }
+        continue;
+      }
+      const reMatch = ln.match(/^([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+re$/);
+      if (reMatch && curFillHex) {
+        const x = parseFloat(reMatch[1]);
+        const y = parseFloat(reMatch[2]);
+        const w = parseFloat(reMatch[3]);
+        const h = parseFloat(reMatch[4]);
+        const xMin = Math.min(x, x + w);
+        const xMax = Math.max(x, x + w);
+        const yMin = Math.min(y, y + h);
+        const yMax = Math.max(y, y + h);
+        if ((xMax - xMin) >= 20 && (xMax - xMin) <= 220 && (yMax - yMin) >= 5 && (yMax - yMin) <= 45) {
+          rects.push({ xMin, xMax, yMin, yMax, hex: curFillHex });
+        }
+      }
+    }
+    return rects;
+  }
+
+  // Render & crop vector sockliner picture (excluding "INSERT" header & bottom swatch bar)
+  function cropVectorSocklinerPictureFromStream(decText, insertRun) {
+    if (!decText || !insertRun) return null;
+    const xMinBox = insertRun.x - 40;
+    const xMaxBox = insertRun.x + 85;
+    // Exclude top title ("INSERT") and bottom Coloro swatch bar below heel
+    const yMinBox = insertRun.y - 105;
+    const yMaxBox = insertRun.y - 12;
+
+    const ops = [];
+    let curFill = '#ffffff';
+    let curStroke = '#1e293b';
+    let curLineW = 1;
+    let tx = 0;
+    let ty = 0;
+    let inSubGroup = false;
+    let curPath = [];
+
+    const lines = decText.split(/\r?\n/);
+    for (let i = 0; i < lines.length; i++) {
+      const ln = lines[i].trim();
+      if (!ln) continue;
+
+      if (ln === 'q') {
+        inSubGroup = true;
+        continue;
+      }
+      if (ln === 'Q') {
+        inSubGroup = false;
+        tx = 0;
+        ty = 0;
+        curPath = [];
+        continue;
+      }
+
+      const cmykFill = ln.match(/^([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+k$/);
+      if (cmykFill) {
+        const c = parseFloat(cmykFill[1]);
+        const m = parseFloat(cmykFill[2]);
+        const y = parseFloat(cmykFill[3]);
+        const k = parseFloat(cmykFill[4]);
+        curFill = (c === 0 && m === 0 && y === 0 && k === 0) ? '#ffffff' : cmykToHex(c, m, y, k);
+        continue;
+      }
+      const cmykStroke = ln.match(/^([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+K$/);
+      if (cmykStroke) {
+        curStroke = cmykToHex(
+          parseFloat(cmykStroke[1]),
+          parseFloat(cmykStroke[2]),
+          parseFloat(cmykStroke[3]),
+          parseFloat(cmykStroke[4])
+        );
+        continue;
+      }
+      const wMatch = ln.match(/^([-\d.]+)\s+w$/);
+      if (wMatch) {
+        curLineW = Math.max(0.4, parseFloat(wMatch[1]) || 1);
+        continue;
+      }
+
+      const cmMatch = ln.match(/^1\s+0\s+0\s+1\s+([-\d.]+)\s+([-\d.]+)\s+cm$/);
+      if (cmMatch && inSubGroup) {
+        tx = parseFloat(cmMatch[1]);
+        ty = parseFloat(cmMatch[2]);
+        curPath = [];
+        continue;
+      }
+
+      const insideZone = (tx >= xMinBox && tx <= xMaxBox && ty >= yMinBox && ty <= yMaxBox);
+      if (!insideZone) continue;
+
+      const mOp = ln.match(/^([-\d.]+)\s+([-\d.]+)\s+m$/);
+      if (mOp) {
+        curPath.push({ op: 'M', x: tx + parseFloat(mOp[1]), y: ty + parseFloat(mOp[2]) });
+        continue;
+      }
+      const lOp = ln.match(/^([-\d.]+)\s+([-\d.]+)\s+l$/);
+      if (lOp) {
+        curPath.push({ op: 'L', x: tx + parseFloat(lOp[1]), y: ty + parseFloat(lOp[2]) });
+        continue;
+      }
+      const cOp = ln.match(/^([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+c$/);
+      if (cOp) {
+        curPath.push({
+          op: 'C',
+          x1: tx + parseFloat(cOp[1]), y1: ty + parseFloat(cOp[2]),
+          x2: tx + parseFloat(cOp[3]), y2: ty + parseFloat(cOp[4]),
+          x: tx + parseFloat(cOp[5]), y: ty + parseFloat(cOp[6])
+        });
+        continue;
+      }
+      const vOp = ln.match(/^([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+v$/);
+      if (vOp) {
+        const last = curPath[curPath.length - 1] || { x: tx, y: ty };
+        curPath.push({
+          op: 'C',
+          x1: last.x, y1: last.y,
+          x2: tx + parseFloat(vOp[1]), y2: ty + parseFloat(vOp[2]),
+          x: tx + parseFloat(vOp[3]), y: ty + parseFloat(vOp[4])
+        });
+        continue;
+      }
+      const yOp = ln.match(/^([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+y$/);
+      if (yOp) {
+        const x2 = tx + parseFloat(yOp[1]);
+        const y2 = ty + parseFloat(yOp[2]);
+        const x3 = tx + parseFloat(yOp[3]);
+        const y3 = ty + parseFloat(yOp[4]);
+        curPath.push({ op: 'C', x1: x2, y1: y2, x2: x3, y2: y3, x: x3, y: y3 });
+        continue;
+      }
+      if (ln === 'h') {
+        curPath.push({ op: 'Z' });
+        continue;
+      }
+      if (/^(f|f\*|F|S|s|B|b)$/.test(ln) && curPath.length > 1) {
+        ops.push({
+          path: curPath.slice(),
+          paint: ln,
+          fill: curFill,
+          stroke: curStroke,
+          lineW: curLineW
+        });
+        curPath = [];
+      }
+    }
+
+    if (ops.length < 2) return null;
+
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const item of ops) {
+      for (const seg of item.path) {
+        if (seg.x !== undefined) {
+          if (seg.x < minX) minX = seg.x;
+          if (seg.x > maxX) maxX = seg.x;
+        }
+        if (seg.y !== undefined) {
+          if (seg.y < minY) minY = seg.y;
+          if (seg.y > maxY) maxY = seg.y;
+        }
+      }
+    }
+    if (!Number.isFinite(minX) || (maxX - minX) < 12 || (maxY - minY) < 20) return null;
+
+    const pad = 12;
+    const scale = 3.5;
+    const cw = Math.round((maxX - minX) * scale + pad * 2);
+    const ch = Math.round((maxY - minY) * scale + pad * 2);
+    const canvas = document.createElement('canvas');
+    canvas.width = cw;
+    canvas.height = ch;
+    const ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, cw, ch);
+
+    const mapX = (px) => pad + (px - minX) * scale;
+    const mapY = (py) => pad + (maxY - py) * scale;
+
+    for (const item of ops) {
+      ctx.beginPath();
+      for (const seg of item.path) {
+        if (seg.op === 'M') ctx.moveTo(mapX(seg.x), mapY(seg.y));
+        else if (seg.op === 'L') ctx.lineTo(mapX(seg.x), mapY(seg.y));
+        else if (seg.op === 'C') {
+          ctx.bezierCurveTo(
+            mapX(seg.x1), mapY(seg.y1),
+            mapX(seg.x2), mapY(seg.y2),
+            mapX(seg.x), mapY(seg.y)
+          );
+        } else if (seg.op === 'Z') {
+          ctx.closePath();
+        }
+      }
+      if (/f|F|B|b/.test(item.paint)) {
+        ctx.fillStyle = item.fill;
+        ctx.fill();
+      }
+      if (/S|s|B|b/.test(item.paint)) {
+        ctx.strokeStyle = item.stroke;
+        ctx.lineWidth = Math.max(1.2, item.lineW * scale * 0.75);
+        ctx.stroke();
+      }
+    }
+
+    return canvas.toDataURL('image/png');
+  }
+
+  // Return null for synthetic vector text overlay so app.js renders a crisp, non-overlapping
+  // Coloro swatch banner from the detected Coloro name, code & hex (or uses a real raster swatch crop).
+  function cropVectorColoroSwatchFromStream() {
+    return null;
+  }
+
+  // Automatically crop ONLY the Sockliner heel contour + logo from a techpack screenshot/image
+  // (removing top "INSERT" text, bottom "HEAT TRANSFER:" text, and bottom Coloro bar) and sample swatchHex.
+  function cropTechpackImageRegions(dataUrl) {
+    return new Promise((resolve) => {
+      if (!dataUrl) {
+        resolve({ coloroCropDataUrl: null, socklinerCropDataUrl: null, swatchHex: null });
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const w = img.naturalWidth || img.width;
+          const h = img.naturalHeight || img.height;
+          if (!w || !h) {
+            resolve({ coloroCropDataUrl: null, socklinerCropDataUrl: null, swatchHex: null });
+            return;
+          }
+
+          const cv = document.createElement('canvas');
+          cv.width = w;
+          cv.height = h;
+          const ctx = cv.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const data = ctx.getImageData(0, 0, w, h).data;
+
+          // Scan each horizontal row y for:
+          // (a) any non-white ink pixel (lum < 0.88)
+          // (b) colored swatch bar pixels (saturated or medium-dark chromatic pixels)
+          const rowInkCount = new Int32Array(h);
+          const rowColoredCount = new Int32Array(h);
+          for (let y = 0; y < h; y++) {
+            let ink = 0;
+            let colored = 0;
+            for (let x = 0; x < w; x++) {
+              const idx = (y * w + x) * 4;
+              if (data[idx + 3] < 80) continue;
+              const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+              const max = Math.max(r, g, b), min = Math.min(r, g, b);
+              const sat = max === 0 ? 0 : (max - min) / max;
+              const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+              if (lum < 0.88) ink++;
+              if ((sat >= 0.20 && lum > 0.14 && lum < 0.92) || (lum < 0.70 && max - min > 18)) {
+                colored++;
+              }
+            }
+            rowInkCount[y] = ink;
+            rowColoredCount[y] = colored;
+          }
+
+          // Split image into vertical ink bands separated by blank white rows
+          const inkBands = [];
+          let bStart = -1;
+          for (let y = 0; y < h; y++) {
+            if (rowInkCount[y] >= 2) {
+              if (bStart === -1) bStart = y;
+            } else if (bStart !== -1) {
+              if (y - bStart >= 3) inkBands.push({ y0: bStart, y1: y - 1, height: y - bStart });
+              bStart = -1;
+            }
+          }
+          if (bStart !== -1 && h - bStart >= 3) {
+            inkBands.push({ y0: bStart, y1: h - 1, height: h - bStart });
+          }
+
+          // Find a compact horizontal Coloro swatch bar band near the bottom
+          let bestSwatchBand = null;
+          let curStart = -1;
+          const minBarWidth = Math.max(18, Math.round(w * 0.22));
+          for (let y = 0; y < h; y++) {
+            if (rowColoredCount[y] >= minBarWidth) {
+              if (curStart === -1) curStart = y;
+            } else if (curStart !== -1) {
+              const bandH = y - curStart;
+              if (bandH >= 10 && bandH <= Math.round(h * 0.24) && curStart > h * 0.50) {
+                bestSwatchBand = { y0: curStart, y1: y - 1 };
+              }
+              curStart = -1;
+            }
+          }
+          if (curStart !== -1) {
+            const bandH = h - curStart;
+            if (bandH >= 10 && bandH <= Math.round(h * 0.24) && curStart > h * 0.50) {
+              bestSwatchBand = { y0: curStart, y1: h - 1 };
+            }
+          }
+
+          // Crop tightly to exact band bounds and add clean white padding around it
+          // so adjacent text bands ("INSERT", "HEAT TRANSFER:") can NEVER bleed into the crop!
+          const cropCanvasBox = (x0, y0, x1, y1, pad = 6) => {
+            const sx = Math.max(0, Math.floor(x0));
+            const sy = Math.max(0, Math.floor(y0));
+            const sw = Math.min(w, Math.ceil(x1 + 1)) - sx;
+            const sh = Math.min(h, Math.ceil(y1 + 1)) - sy;
+            if (sw < 16 || sh < 16) return null;
+            const out = document.createElement('canvas');
+            out.width = sw + pad * 2;
+            out.height = sh + pad * 2;
+            const octx = out.getContext('2d');
+            octx.fillStyle = '#ffffff';
+            octx.fillRect(0, 0, out.width, out.height);
+            octx.drawImage(cv, sx, sy, sw, sh, pad, pad, sw, sh);
+            return out.toDataURL('image/png');
+          };
+
+          let coloroCropDataUrl = null;
+          let swatchHex = null;
+          if (bestSwatchBand) {
+            let sx0 = w, sx1 = 0;
+            const buckets = new Map();
+            for (let y = bestSwatchBand.y0; y <= bestSwatchBand.y1; y++) {
+              for (let x = 0; x < w; x++) {
+                const idx = (y * w + x) * 4;
+                const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+                const max = Math.max(r, g, b), min = Math.min(r, g, b);
+                const sat = max === 0 ? 0 : (max - min) / max;
+                const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+                if ((sat >= 0.20 && lum > 0.14 && lum < 0.88) || (lum < 0.70 && max - min > 18)) {
+                  if (x < sx0) sx0 = x;
+                  if (x > sx1) sx1 = x;
+                  const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+                  let bkt = buckets.get(key);
+                  if (!bkt) {
+                    bkt = { count: 0, rSum: 0, gSum: 0, bSum: 0 };
+                    buckets.set(key, bkt);
+                  }
+                  bkt.count++;
+                  bkt.rSum += r;
+                  bkt.gSum += g;
+                  bkt.bSum += b;
+                }
+              }
+            }
+            if (sx1 > sx0) {
+              coloroCropDataUrl = cropCanvasBox(sx0, bestSwatchBand.y0, sx1, bestSwatchBand.y1, 2);
+            }
+            let bestBkt = null;
+            for (const bkt of buckets.values()) {
+              if (!bestBkt || bkt.count > bestBkt.count) bestBkt = bkt;
+            }
+            if (bestBkt && bestBkt.count > 0) {
+              const rr = Math.round(bestBkt.rSum / bestBkt.count);
+              const gg = Math.round(bestBkt.gSum / bestBkt.count);
+              const bb = Math.round(bestBkt.bSum / bestBkt.count);
+              swatchHex = '#' + [rr, gg, bb].map(v => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('');
+            }
+          }
+
+          // The sockliner heel contour is always the TALLEST vertical ink band (typically 40%–85% of height).
+          // Separating it from short text bands above ("INSERT") and below ("HEAT TRANSFER:" + Coloro bar)
+          // produces a crisp heel-only crop!
+          let socklinerCropDataUrl = null;
+          if (inkBands.length >= 2) {
+            const tallest = inkBands.reduce((a, b) => (b.height > a.height ? b : a), inkBands[0]);
+            if (tallest.height >= h * 0.30) {
+              let lx0 = w, lx1 = 0;
+              for (let y = tallest.y0; y <= tallest.y1; y++) {
+                for (let x = 0; x < w; x++) {
+                  const idx = (y * w + x) * 4;
+                  if (data[idx + 3] < 80) continue;
+                  const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+                  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+                  if (lum < 0.88) {
+                    if (x < lx0) lx0 = x;
+                    if (x > lx1) lx1 = x;
+                  }
+                }
+              }
+              if (lx1 > lx0) {
+                socklinerCropDataUrl = cropCanvasBox(lx0, tallest.y0, lx1, tallest.y1, 6);
+              }
+            }
+          }
+
+          resolve({ coloroCropDataUrl, socklinerCropDataUrl, swatchHex });
+        } catch (err) {
+          resolve({ coloroCropDataUrl: null, socklinerCropDataUrl: null, swatchHex: null });
+        }
+      };
+      img.onerror = () => resolve({ coloroCropDataUrl: null, socklinerCropDataUrl: null, swatchHex: null });
+      img.src = dataUrl;
+    });
+  }
+
+  function bytesToDataUrl(bytes, mime) {
+    let bin = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return `data:${mime};base64,${btoa(bin)}`;
+  }
+
+  async function extractPdfContent(arrayBuffer) {
+    const bytes = new Uint8Array(arrayBuffer);
+    const latin1 = new TextDecoder('latin1').decode(bytes);
+    const utf8Decoder = new TextDecoder('utf-8', { fatal: false });
+
+    const objRe = /(\d+)\s+\d+\s+obj\b/g;
+    const objStarts = [];
+    let om;
+    while ((om = objRe.exec(latin1)) !== null) {
+      objStarts.push({ objNum: Number(om[1]), endHdr: om.index + om[0].length, start: om.index });
+    }
+
+    const allRuns = [];
+    const embeddedImages = [];
+    let primaryContentStream = '';
+    let swatchRects = [];
+
+    for (let i = 0; i < objStarts.length; i++) {
+      const cur = objStarts[i];
+      const nextStart = i + 1 < objStarts.length ? objStarts[i + 1].start : latin1.length;
+      const objSliceStr = latin1.slice(cur.endHdr, nextStart);
+      const sm = objSliceStr.match(/<<([\s\S]*?)>>\s*stream\r?\n/);
+      if (!sm) continue;
+
+      const dict = sm[1];
+      const streamStart = cur.endHdr + sm.index + sm[0].length;
+      const endIdx = latin1.indexOf('endstream', streamStart);
+      if (endIdx === -1 || endIdx > nextStart) continue;
+
+      let streamEnd = endIdx;
+      if (bytes[streamEnd - 1] === 0x0a) streamEnd--;
+      if (bytes[streamEnd - 1] === 0x0d) streamEnd--;
+      if (streamEnd <= streamStart) continue;
+
+      const rawBytes = bytes.subarray(streamStart, streamEnd);
+      const isImage = /\/Subtype\s*\/Image\b/.test(dict);
+      const isDCT = /\/Filter\s*(?:\[\s*)?\/DCTDecode\b/.test(dict);
+      const isFlate = /\/Filter\s*(?:\[\s*)?\/FlateDecode\b/.test(dict) && !/\/ASCII85Decode\b/.test(dict);
+
+      if (isImage) {
+        const wMatch = dict.match(/\/Width\s+(\d+)/);
+        const hMatch = dict.match(/\/Height\s+(\d+)/);
+        const w = wMatch ? Number(wMatch[1]) : 0;
+        const h = hMatch ? Number(hMatch[1]) : 0;
+        if (isDCT && w >= 45 && h >= 45 && w <= 2200 && h <= 2200 && rawBytes.length > 400) {
+          embeddedImages.push({
+            width: w,
+            height: h,
+            area: w * h,
+            dataUrl: bytesToDataUrl(rawBytes, 'image/jpeg')
+          });
+        }
+        continue;
+      }
+
+      let decText = '';
+      if (isFlate) {
+        const inflated = await inflateZlibStream(rawBytes);
+        if (inflated) {
+          decText = utf8Decoder.decode(inflated);
+        }
+      } else if (!/\/Filter\b/.test(dict)) {
+        decText = utf8Decoder.decode(rawBytes);
+      }
+
+      if (decText && decText.includes('BT') && (decText.includes('Tj') || decText.includes('TJ'))) {
+        const runs = parsePositionedTextFromStream(decText, cur.objNum);
+        if (runs.length) {
+          allRuns.push(...runs);
+          if (decText.length > primaryContentStream.length) {
+            primaryContentStream = decText;
+          }
+        }
+      }
+    }
+
+    if (primaryContentStream) {
+      swatchRects = extractSwatchRectFills(primaryContentStream);
+    }
+
+    return { runs: allRuns, images: embeddedImages, primaryContentStream, swatchRects };
+  }
+
+  const NB_COLORO_HEX_MAP = {
+    '147-64-24': '#de88b9', // RASPBERRY
+    '147-82-14': '#eba8c8', // LIGHT RASPBERRY
+    '152-64-30': '#f45d96', // SIGNAL PINK
+    '134-52-27': '#8b5fbf', // VIOLET CRUSH
+    '145-17-00': '#18181b', // BLACK
+    '000-73-00': '#b8bdc4', // BRIGHTON GREY
+    '010-35-35': '#9e2332', // TEAM RED
+    '127-48-17': '#4b5b73', // RAINSHADOW
+    '055-87-30': '#4eb86b'  // MICRO GREEN
+  };
+
+  async function parseNewBalanceTechpackData(extracted, fileName = '') {
+    const { runs, images, primaryContentStream, swatchRects } = extracted;
+    const allTexts = runs.map(r => r.text.trim()).filter(Boolean);
+    const upperJoined = allTexts.join(' | ').toUpperCase();
+
+    // 1. Detect PRODUCT / MODEL
+    let modelName = '';
+    for (const t of allTexts) {
+      const up = t.trim().toUpperCase();
+      const mKidsFirst = up.match(/^KIDS\s+(\d{3,4}L?)$/);
+      if (mKidsFirst) {
+        modelName = `KIDS ${mKidsFirst[1]}`;
+        break;
+      }
+      const mKidsAfter = up.match(/^(\d{3,4}L?)\s+KIDS$/);
+      if (mKidsAfter) {
+        modelName = `KIDS ${mKidsAfter[1]}`;
+        break;
+      }
+    }
+    if (!modelName) {
+      const mFromText = upperJoined.match(/\b(\d{3,4}L?)\s+KIDS\b/) || upperJoined.match(/\bKIDS\s+(\d{3,4}L?)\b/);
+      if (mFromText) modelName = `KIDS ${mFromText[1]}`;
+      else {
+        const fnNum = fileName.toUpperCase().match(/\b(574|603|9060|204L|327|530|550|1906)\b/);
+        if (fnNum) modelName = /KIDS|G\d{3}|P\d{3}|I\d{3}/.test(upperJoined) ? `KIDS ${fnNum[1]}` : fnNum[1];
+      }
+    }
+
+    // 2. Detect INTRO / SEASON
+    let season = '';
+    for (const t of allTexts) {
+      const up = t.trim().toUpperCase();
+      if (/^[SF][12]?\d{2}$/.test(up) || /^[SF][12]-\d{2}$/.test(up)) {
+        season = up;
+        break;
+      }
+    }
+    if (!season) {
+      const seasonMatch = upperJoined.match(/\b([SF][12]?\d{2}|[SF][12]-\d{2})\b/);
+      if (seasonMatch) season = seasonMatch[1];
+    }
+
+    // 3. Detect PROTO ROUND / STAGE
+    let stage = '';
+    for (const t of allTexts) {
+      const up = t.trim().toUpperCase();
+      if (up === '1ST' || up === 'GTM 1') { stage = 'GTM 1'; break; }
+      if (up === '2ND' || up === 'GTM 2') { stage = 'GTM 2'; break; }
+      if (up === 'LINE CFM') { stage = 'LINE CFM'; break; }
+      if (up === 'PROD CFM') { stage = 'PROD CFM'; break; }
+    }
+    if (!stage) {
+      if (/\bLINE\s*CFM\b/.test(upperJoined)) stage = 'LINE CFM';
+      else if (/\bPROD\s*CFM\b/.test(upperJoined)) stage = 'PROD CFM';
+      else if (/\bGTM\s*2\b|\b2ND\b/.test(upperJoined)) stage = 'GTM 2';
+      else if (/\bGTM\s*1\b|\b1ST\b/.test(upperJoined)) stage = 'GTM 1';
+    }
+
+    // 4. Detect ART# / ITEM# codes
+    const rawArtCandidates = new Set();
+    const artRe = /\b([GPIMWU]\d{3,4}[A-Z0-9]{0,5}(?:\/[A-Z0-9]{2,5})?)\b/g;
+    let am;
+    while ((am = artRe.exec(upperJoined)) !== null) {
+      const code = am[1];
+      if (/^(FTW|SYN|TXT|LEA|THP|SBS|OS|KNT|LW|SJW|YK)/.test(code)) continue;
+      rawArtCandidates.add(code);
+    }
+    const allArtList = Array.from(rawArtCandidates);
+    const fullArticles = allArtList.filter(a => a.length > 5);
+    const articles = fullArticles.length ? fullArticles : allArtList;
+
+    // 5. Spatially pair Coloro codes + names + swatch fills
+    const colorEntries = [];
+    const codeRuns = runs.filter(r => /^\d{3}-\d{2}-\d{2}$/.test(r.text.trim()));
+    for (const cr of codeRuns) {
+      const code = cr.text.trim();
+      const nearbyName = runs.find(r =>
+        r !== cr &&
+        r.objNum === cr.objNum &&
+        Math.abs(r.x - cr.x) < 40 &&
+        (r.y - cr.y) >= -3 && (r.y - cr.y) <= 18 &&
+        /^[A-Z][A-Z\s]{1,26}$/.test(r.text.trim().toUpperCase()) &&
+        !/^(COLORO|INSERT|OUTSOLE|MIDSOLE|VAMP|COLLAR|TONGUE|LACE|NO DYE)$/.test(r.text.trim().toUpperCase())
+      );
+      const colorName = nearbyName ? nearbyName.text.trim().toUpperCase() : '';
+      const rect = swatchRects.find(rc =>
+        cr.x >= rc.xMin - 8 && cr.x <= rc.xMax + 8 &&
+        cr.y >= rc.yMin - 6 && cr.y <= rc.yMax + 14
+      );
+      colorEntries.push({
+        x: cr.x,
+        y: cr.y,
+        code,
+        name: colorName,
+        key: colorName ? `${colorName}/${code}` : code,
+        fillHex: rect?.hex || (window.coloroCodeToHex ? window.coloroCodeToHex(code) : null) || NB_COLORO_HEX_MAP[code] || null
+      });
+    }
+
+    let socklinerColorway = '';
+    let suggestedHex = null;
+    let detectedProcess = '';
+    let croppedLogoDataUrl = null;
+    let croppedColoroDataUrl = null;
+
+    const insertDiagRuns = runs.filter(r => /^INSERT$/i.test(r.text.trim()) && r.y > 200);
+    const mainInsertRun = insertDiagRuns[0] || runs.find(r => /^INSERT$/i.test(r.text.trim()));
+
+    if (mainInsertRun) {
+      const procRun = runs.find(r =>
+        r.objNum === mainInsertRun.objNum &&
+        Math.abs(r.x - mainInsertRun.x) < 90 &&
+        Math.abs(r.y - mainInsertRun.y) < 160 &&
+        /(HEAT\s*TRANSFER|SUBLIMATION|DIGITAL\s*PRINT|SCREEN\s*PRINT)/i.test(r.text)
+      );
+      if (procRun) {
+        const up = procRun.text.toUpperCase();
+        if (/SUBLIMATION/.test(up)) detectedProcess = 'Sublimation';
+        else if (/DIGITAL\s*PRINT/.test(up)) detectedProcess = 'Digital Print';
+        else if (/HEAT\s*TRANSFER/.test(up)) detectedProcess = 'Heat Transfer';
+        else if (/SCREEN\s*PRINT/.test(up)) detectedProcess = 'Screen Print';
+      }
+
+      const insertColors = colorEntries
+        .filter(ce => Math.abs(ce.x - mainInsertRun.x) < 95 && ce.y <= mainInsertRun.y && (mainInsertRun.y - ce.y) < 185)
+        .sort((a, b) => (mainInsertRun.y - a.y) - (mainInsertRun.y - b.y));
+
+      const leadColor = insertColors[0] || null;
+      if (leadColor) {
+        socklinerColorway = leadColor.key;
+        suggestedHex = leadColor.fillHex;
+      }
+
+      if (primaryContentStream) {
+        croppedLogoDataUrl = cropVectorSocklinerPictureFromStream(primaryContentStream, mainInsertRun);
+        croppedColoroDataUrl = cropVectorColoroSwatchFromStream(
+          primaryContentStream,
+          runs,
+          swatchRects,
+          leadColor,
+          mainInsertRun
+        );
+      }
+    }
+
+    const freq = new Map();
+    for (const ce of colorEntries) {
+      if (!ce.name) continue;
+      freq.set(ce.key, (freq.get(ce.key) || 0) + 1);
+    }
+    const rankedColors = Array.from(freq.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([k]) => k);
+
+    if (!socklinerColorway && rankedColors.length) {
+      socklinerColorway = rankedColors[0];
+      const matchEntry = colorEntries.find(ce => ce.key === socklinerColorway);
+      suggestedHex = matchEntry?.fillHex || null;
+    }
+
+    // 6. Detect Sockliner Cover material & supplier
+    let detectedCoverDesc = '';
+    let detectedCoverSupplier = '';
+    const coverDescRun = runs.find(r => /LJ-[A-Z0-9\-]+.*NO\s*DYE/i.test(r.text))
+      || runs.find(r => /LJ-[A-Z0-9\-]+/i.test(r.text));
+    if (coverDescRun) {
+      detectedCoverDesc = coverDescRun.text.trim();
+    }
+    if (/LONG\s*JOHN/i.test(upperJoined)) {
+      detectedCoverSupplier = 'LONG JOHN (IDN)';
+    } else if (/DONG\s*JIN/i.test(upperJoined)) {
+      detectedCoverSupplier = 'DONG JIN';
+    }
+
+    // 7. If embedded techpack image exists, crop sockliner & Coloro swatch directly from it
+    if ((!croppedLogoDataUrl || !croppedColoroDataUrl) && images.length) {
+      const candidates = images
+        .filter(im => im.width >= 60 && im.width <= 2000 && im.height >= 60 && im.height <= 2000)
+        .sort((a, b) => b.area - a.area);
+      const rawImg = (candidates[0] || images[0])?.dataUrl || null;
+      if (rawImg) {
+        const regions = await cropTechpackImageRegions(rawImg);
+        if (regions.socklinerCropDataUrl) {
+          croppedLogoDataUrl = regions.socklinerCropDataUrl;
+        } else if (!croppedLogoDataUrl) {
+          croppedLogoDataUrl = rawImg;
+        }
+        if (!croppedColoroDataUrl && regions.coloroCropDataUrl) {
+          croppedColoroDataUrl = regions.coloroCropDataUrl;
+        }
+      }
+    }
+
+    return {
+      modelName,
+      season,
+      stage,
+      articles,
+      socklinerColorway,
+      allColorways: rankedColors,
+      suggestedHex,
+      detectedProcess,
+      detectedCoverDesc,
+      detectedCoverSupplier,
+      logoDataUrl: croppedLogoDataUrl,
+      coloroSwatchDataUrl: croppedColoroDataUrl,
+      extractedImageCount: images.length + (croppedLogoDataUrl ? 1 : 0),
+      tokenCount: allTexts.length
+    };
+  }
+
+  async function parseNewBalanceTechpackPdf(file) {
+    const buf = await file.arrayBuffer();
+    const extracted = await extractPdfContent(buf);
+    return parseNewBalanceTechpackData(extracted, file.name || '');
+  }
+
+  window.parseNewBalanceTechpackPdf = parseNewBalanceTechpackPdf;
+  window.cropTechpackImageRegions = cropTechpackImageRegions;
+})();
+</script>
+  <script>/* ==========================================================================
    SPP SOCKLINER ORDER MAKER — CORE APPLICATION & MODEL RULES ENGINE
    PT Parkland World Indonesia (Development - New Balance)
    ========================================================================== */
@@ -4117,7 +5310,7 @@ button, input, select, textarea {
       if (!found.some(s => s.code === code && s.name === cname)) {
         found.push({ name: cname, code, hex });
       }
-      if (found.length >= 3) break;
+      if (found.length >= 4) break;
     }
     if (!found.length) {
       for (const [kw, hex] of NAMED_SWATCH_HEX) {
@@ -4157,14 +5350,21 @@ button, input, select, textarea {
       }
       name = name.replace(/^COLORO\s*:?\s*/i, '').trim() || 'LOGO COLOR';
       code = code.replace(/^COLORO\s*(?:REF\s*#?)?:?\s*/i, '').trim();
-      let fallbackHex = '#334155';
-      for (const [kw, h] of NAMED_SWATCH_HEX) {
-        if (name.includes(kw)) {
-          fallbackHex = h;
-          break;
+      const catMatch = (window.lookupColoroByCode && code ? window.lookupColoroByCode(code) : null)
+        || (window.lookupColoroByName && name ? window.lookupColoroByName(name) : null);
+      if (catMatch) {
+        if (!code) code = catMatch.code;
+        if (!name || name === 'LOGO COLOR') name = catMatch.name;
+      }
+      let fallbackHex = catMatch?.hex || (window.coloroCodeToHex && code ? window.coloroCodeToHex(code) : null) || '#334155';
+      if (fallbackHex === '#334155') {
+        for (const [kw, h] of NAMED_SWATCH_HEX) {
+          if (name.includes(kw)) {
+            fallbackHex = h;
+            break;
+          }
         }
       }
-      if (name === 'RASPBERRY') fallbackHex = '#d678ad';
       return { name, code, fallbackHex };
     }
 
@@ -4635,11 +5835,31 @@ button, input, select, textarea {
     return String(base * mult);
   }
 
+  function splitLogoColorList(logoColor) {
+    const raw = String(logoColor || 'BLACK/145-17-00').trim().toUpperCase();
+    if (!raw) return ['BLACK/145-17-00'];
+    const parts = raw
+      .split(/[,;\n\r]+|\s+\+\s+|\s+AND\s+/i)
+      .map(s => s.trim())
+      .filter(Boolean);
+    return (parts.length ? parts : [raw]).slice(0, 4);
+  }
+
   function formatCoverRemarkFromRule(genderRule, logoColor, processOverride) {
     const proc = processOverride || genderRule?.process || 'Screen Print';
     let tpl = genderRule?.coverRemarkTpl || 'W/ {PROCESS} LOGO: {LOGO_COLOR} as design.\n15mm insert logo space from rear edge';
     const colorText = String(logoColor || 'BLACK/145-17-00').trim().toUpperCase();
-    tpl = tpl.replace(/\{LOGO_COLOR\}/gi, colorText).replace(/\{PROCESS\}/gi, proc.toUpperCase());
+    const colorList = splitLogoColorList(colorText);
+    const all1to4Text = colorList.join(', ');
+
+    tpl = tpl
+      .replace(/\{\s*LOGO_COLOR(?:[\s_-]?1[\s_-]?4)\s*\}/gi, all1to4Text)
+      .replace(/\{\s*LOGO_COLOR[\s_-]?([1-4])\s*\}/gi, (_, n) => {
+        const idx = Math.max(0, Math.min(colorList.length - 1, Number(n) - 1));
+        return colorList[idx] || colorText;
+      })
+      .replace(/\{LOGO_COLOR\}/gi, colorText)
+      .replace(/\{PROCESS\}/gi, proc.toUpperCase());
 
     // Adapt process header smoothly if process was explicitly switched to Sublimation or Digital Print
     if (/sublimation/i.test(proc) && /^W\/\s*(?:HEAT\s*TRANSFER|SCREEN\s*PRINT|DIGITAL\s*PRINT)/i.test(tpl)) {
@@ -4671,7 +5891,9 @@ button, input, select, textarea {
       insertDesc: opts.insertDesc ?? rule.insertDesc,
       coverColor: opts.coverColor ?? rule.coverColor,
       insertColor: opts.insertColor ?? rule.insertColor,
+      coverThickness: opts.coverThickness ?? '',
       thickness: opts.thickness ?? (gRule?.thickness || '4mm'),
+      highlights: Array.isArray(opts.highlights) ? deepClone(opts.highlights) : [],
       gender: opts.gender ?? (gRule?.gender || 'G'),
       size: opts.size ?? (gRule?.defaultSize || '4M'),
       sizeIsCustom: Boolean(opts.sizeIsCustom),
@@ -5012,6 +6234,88 @@ button, input, select, textarea {
     return g?.defaultSize || '';
   }
 
+
+  // --------------------------------------------------------------------------
+  // 3B. CELL WORD / PHRASE HIGHLIGHTING ENGINE
+  // --------------------------------------------------------------------------
+  const HL_COLOR_CLASSES = {
+    yellow: 'hl-mark-yellow',
+    cyan: 'hl-mark-cyan',
+    lime: 'hl-mark-lime',
+    pink: 'hl-mark-pink',
+    amber: 'hl-mark-amber'
+  };
+
+  function getItemHighlights(item, fieldName) {
+    const list = Array.isArray(item?.highlights) ? item.highlights : [];
+    return list.filter(h => h && h.field === fieldName && String(h.phrase || '').trim());
+  }
+
+  function renderHighlightedTextHtml(text, fieldHighlights) {
+    const raw = String(text ?? '');
+    if (!raw || !Array.isArray(fieldHighlights) || !fieldHighlights.length) {
+      return escHtml(raw);
+    }
+    const matches = [];
+    const lowerRaw = raw.toLowerCase();
+    for (const h of fieldHighlights) {
+      const needle = String(h.phrase || '').trim().toLowerCase();
+      if (!needle) continue;
+      let pos = 0;
+      while (pos < lowerRaw.length) {
+        const found = lowerRaw.indexOf(needle, pos);
+        if (found === -1) break;
+        matches.push({
+          start: found,
+          end: found + needle.length,
+          color: h.color || 'yellow'
+        });
+        pos = found + needle.length;
+      }
+    }
+    if (!matches.length) return escHtml(raw);
+
+    matches.sort((a, b) => (a.start - b.start) || (b.end - a.end));
+    const nonOverlapping = [];
+    let cursor = 0;
+    for (const m of matches) {
+      if (m.start >= cursor) {
+        nonOverlapping.push(m);
+        cursor = m.end;
+      }
+    }
+
+    let out = '';
+    let idx = 0;
+    for (const m of nonOverlapping) {
+      if (m.start > idx) {
+        out += escHtml(raw.slice(idx, m.start));
+      }
+      const cls = HL_COLOR_CLASSES[m.color] || 'hl-mark-yellow';
+      out += `<mark class="hl-mark ${cls}">${escHtml(raw.slice(m.start, m.end))}</mark>`;
+      idx = m.end;
+    }
+    if (idx < raw.length) {
+      out += escHtml(raw.slice(idx));
+    }
+    return out;
+  }
+
+  function buildCellHighlightBarHtml(item, idx, fieldName) {
+    const hList = getItemHighlights(item, fieldName);
+    const chips = hList.map(h => {
+      const cls = HL_COLOR_CLASSES[h.color] || 'hl-mark-yellow';
+      return `<span class="hl-chip-badge ${cls}" title="Highlighted: ${escHtml(h.phrase)}">${escHtml(h.phrase)}</span>`;
+    }).join('');
+    const activeClass = hList.length ? 'btn-subtle' : 'btn-light';
+    return `
+      <div class="hl-cell-bar">
+        ${chips}
+        <button type="button" class="btn ${activeClass} btn-xs" data-hl-open="${idx}" data-hl-field="${escHtml(fieldName)}" title="Highlight a specific word or phrase in this cell">✦ Highlight</button>
+      </div>
+    `;
+  }
+
   function renderLiveExcelPaper() {
     const paper = document.getElementById('liveExcelPaper');
     const sh = getActiveSheet();
@@ -5218,15 +6522,21 @@ button, input, select, textarea {
                     </select>
                   </div>
                   <textarea class="cell-textarea cell-cover-desc" rows="2" data-field="coverDesc" data-idx="${idx}">${escHtml(item.coverDesc)}</textarea>
+                  ${buildCellHighlightBarHtml(item, idx, 'coverDesc')}
                 </div>
               </td>
               <td rowspan="3">
                 <input type="text" class="cell-edit cell-art" value="${escHtml(item.art)}" data-field="art" data-idx="${idx}" title="ART# — Prefix automatically sets Gender & Default Size" />
               </td>
               <td>
-                <input type="text" class="cell-edit cell-center" style="font-size:12.5px;" value="${escHtml(item.coverColor)}" data-field="coverColor" data-idx="${idx}" />
+                <div style="display:flex;flex-direction:column;height:100%;">
+                  <input type="text" class="cell-edit cell-center" style="font-size:12.5px;" value="${escHtml(item.coverColor)}" data-field="coverColor" data-idx="${idx}" />
+                  ${buildCellHighlightBarHtml(item, idx, 'coverColor')}
+                </div>
               </td>
-              <td></td>
+              <td>
+                <input type="text" class="cell-edit cell-thick" value="${escHtml(item.coverThickness || '')}" data-field="coverThickness" data-idx="${idx}" placeholder="—" title="Optional Cover Thickness (rarely used, editable)" />
+              </td>
               <td rowspan="3">
                 <input type="text" class="cell-edit cell-lg" value="${escHtml(item.gender)}" data-field="gender" data-idx="${idx}" title="Gender Code (e.g. G, P, I, M, W, U)" />
               </td>
@@ -5253,7 +6563,10 @@ button, input, select, textarea {
                 <input type="text" class="cell-edit cell-center" style="font-size:13px;" value="${escHtml(item.stage)}" data-field="stage" data-idx="${idx}" />
               </td>
               <td colspan="2">
-                <textarea class="cell-textarea cell-remark" rows="3" data-field="coverRemark" data-idx="${idx}">${escHtml(item.coverRemark)}</textarea>
+                <div style="display:flex;flex-direction:column;height:100%;">
+                  <textarea class="cell-textarea cell-remark" rows="3" data-field="coverRemark" data-idx="${idx}">${escHtml(item.coverRemark)}</textarea>
+                  ${buildCellHighlightBarHtml(item, idx, 'coverRemark')}
+                </div>
               </td>
               ${picCellHtml}
             </tr>
@@ -5291,10 +6604,14 @@ button, input, select, textarea {
                     </select>
                   </div>
                   <textarea class="cell-textarea cell-insert-desc" rows="2" data-field="insertDesc" data-idx="${idx}">${escHtml(item.insertDesc)}</textarea>
+                  ${buildCellHighlightBarHtml(item, idx, 'insertDesc')}
                 </div>
               </td>
               <td>
-                <textarea class="cell-textarea cell-remark" rows="2" style="min-height:48px;" data-field="insertColor" data-idx="${idx}">${escHtml(item.insertColor)}</textarea>
+                <div style="display:flex;flex-direction:column;height:100%;">
+                  <textarea class="cell-textarea cell-remark" rows="2" style="min-height:48px;" data-field="insertColor" data-idx="${idx}">${escHtml(item.insertColor)}</textarea>
+                  ${buildCellHighlightBarHtml(item, idx, 'insertColor')}
+                </div>
               </td>
               <td>
                 <input type="text" class="cell-edit cell-thick" value="${escHtml(item.thickness)}" data-field="thickness" data-idx="${idx}" />
@@ -5306,7 +6623,10 @@ button, input, select, textarea {
                 </div>
               </td>
               <td colspan="2">
-                <textarea class="cell-textarea cell-remark" rows="2" style="min-height:48px;" data-field="insertRemark" data-idx="${idx}">${escHtml(item.insertRemark)}</textarea>
+                <div style="display:flex;flex-direction:column;height:100%;">
+                  <textarea class="cell-textarea cell-remark" rows="2" style="min-height:48px;" data-field="insertRemark" data-idx="${idx}">${escHtml(item.insertRemark)}</textarea>
+                  ${buildCellHighlightBarHtml(item, idx, 'insertRemark')}
+                </div>
               </td>
             </tr>
           </tbody>
@@ -5407,7 +6727,21 @@ button, input, select, textarea {
   function renderAll() {
     renderWorkbookTabsAndControls();
     renderLiveExcelPaper();
+    markUnsavedIfHasItems();
   }
+
+  // ---- Unsaved-work warning (export is the only "save"; nothing persists across reload) ----
+  let hasUnexportedWork = false;
+  function markUnsavedIfHasItems() {
+    const totalItems = appState.sheets.reduce((s, sh) => s + (sh.items?.length || 0), 0);
+    hasUnexportedWork = totalItems > 0;
+  }
+  window.addEventListener('beforeunload', (e) => {
+    if (!hasUnexportedWork) return;
+    e.preventDefault();
+    e.returnValue = '';
+    return '';
+  });
 
   // --------------------------------------------------------------------------
   // 5. LIVE INLINE CELL EDITING & AUTOMATIC MODEL RULE FORMATTING
@@ -5708,6 +7042,15 @@ button, input, select, textarea {
       return;
     }
 
+    const hlOpenBtn = e.target.closest('[data-hl-open]');
+    if (hlOpenBtn) {
+      e.stopPropagation();
+      const idx = Number(hlOpenBtn.dataset.hlOpen);
+      const fieldName = hlOpenBtn.dataset.hlField || 'coverRemark';
+      openWordHighlightPopover(hlOpenBtn, idx, fieldName);
+      return;
+    }
+
     const pickSup = e.target.closest('[data-pick-sup]');
     if (pickSup) {
       e.stopPropagation();
@@ -5754,18 +7097,51 @@ button, input, select, textarea {
       return;
     }
 
-    // Slot is 'picture' (Logo / Sockliner) -> auto-extract dominant hex & build Coloro Swatch Banner
+    // If the pasted/dropped image is a full techpack diagram (with "INSERT" header / "HEAT TRANSFER:" / Coloro bar),
+    // cleanly crop ONLY the sockliner heel contour + logo for the 2nd Picture slot!
+    let croppedSwatchHex = null;
+    if (window.cropTechpackImageRegions) {
+      const cropped = await window.cropTechpackImageRegions(dataUrl);
+      if (cropped.socklinerCropDataUrl) {
+        item.picture = cropped.socklinerCropDataUrl;
+      }
+      if (cropped.swatchHex) {
+        croppedSwatchHex = cropped.swatchHex;
+      }
+    }
+
+    // Slot is 'picture' (Logo / Sockliner) -> auto-extract dominant hex & build crisp Coloro Swatch Banner
     // unless user uploaded a raw custom image into pictureColor
     if (!item.swatchMeta?.customImage) {
-      const detectedHex = await extractDominantLogoHexFromDataUrl(dataUrl);
-      const parsed = parseLogoColorwayText(item.logoColorInput, item.coverRemark);
-      const name = item.swatchMeta?.name || parsed.name;
-      const code = item.swatchMeta?.code !== undefined ? item.swatchMeta.code : parsed.code;
-      const hex = normalizeHexColor(detectedHex || item.swatchMeta?.hex || parsed.fallbackHex, parsed.fallbackHex);
+      const detectedHex = croppedSwatchHex || await extractDominantLogoHexFromDataUrl(item.picture);
+      const rawInp = String(item.logoColorInput || '').trim().toUpperCase();
+      const hasExplicitColorway = Boolean(rawInp) && rawInp !== 'BLACK/145-17-00' && rawInp !== 'PRIMARY LOGO';
+      const nearestColoro = (!hasExplicitColorway && detectedHex && window.lookupNearestColoroByHex)
+        ? window.lookupNearestColoroByHex(detectedHex)
+        : null;
+
+      let name, code, hex;
+      if (hasExplicitColorway) {
+        const parsed = parseLogoColorwayText(item.logoColorInput, item.coverRemark);
+        name = item.swatchMeta?.name || parsed.name;
+        code = item.swatchMeta?.code !== undefined ? item.swatchMeta.code : parsed.code;
+        hex = normalizeHexColor(detectedHex || item.swatchMeta?.hex || parsed.fallbackHex, parsed.fallbackHex);
+      } else if (nearestColoro) {
+        name = nearestColoro.name;
+        code = nearestColoro.code;
+        hex = normalizeHexColor(detectedHex || nearestColoro.hex, nearestColoro.hex);
+        item.logoColorInput = `${name}/${code}`;
+      } else {
+        const parsed = parseLogoColorwayText(item.logoColorInput, item.coverRemark);
+        name = item.swatchMeta?.name || parsed.name;
+        code = item.swatchMeta?.code !== undefined ? item.swatchMeta.code : parsed.code;
+        hex = normalizeHexColor(detectedHex || item.swatchMeta?.hex || parsed.fallbackHex, parsed.fallbackHex);
+      }
+
       item.swatchMeta = { name, code, hex, autoGenerated: true };
       item.pictureColor = generateColorSwatchBannerDataUrl({ name, code, hex });
       renderLiveExcelPaper();
-      showToast(`${actionVerb} Logo & auto-colored "${name}" (${hex.toUpperCase()}) on Row #${idx + 1}!`, 'success');
+      showToast(`${actionVerb} Logo & matched "${name}" (${code || hex.toUpperCase()}) on Row #${idx + 1}!`, 'success');
       return;
     }
 
@@ -6103,11 +7479,26 @@ button, input, select, textarea {
   const stagedBatchArtwork = {
     logoDataUrl: null,
     detectedHex: null,
+    detectedColoro: null,
     manualHex: null
   };
 
-  function getActiveStagedSwatchSpec(defaultColorway = 'TEAM RED/010-35-35') {
+  function getActiveStagedSwatchSpec(defaultColorway = 'RASPBERRY/147-64-24') {
     const rawInput = document.getElementById('batchLogoColorInput')?.value.trim() || '';
+    if (!rawInput && stagedBatchArtwork.detectedColoro) {
+      const dc = stagedBatchArtwork.detectedColoro;
+      const hex = normalizeHexColor(
+        stagedBatchArtwork.manualHex || stagedBatchArtwork.detectedHex || dc.hex,
+        dc.hex
+      );
+      return {
+        name: dc.name,
+        code: dc.code,
+        hex,
+        hasExplicitInput: false,
+        hasStagedLogo: Boolean(stagedBatchArtwork.logoDataUrl)
+      };
+    }
     const parsed = parseLogoColorwayText(rawInput || defaultColorway);
     const hex = normalizeHexColor(
       stagedBatchArtwork.manualHex || stagedBatchArtwork.detectedHex || parsed.fallbackHex,
@@ -6124,14 +7515,12 @@ button, input, select, textarea {
 
   function refreshBatchArtworkPreviewUI() {
     const spec = getActiveStagedSwatchSpec('RASPBERRY/147-64-24');
-    const hexInp = document.getElementById('batchSwatchHexInput');
     const hexLbl = document.getElementById('batchSwatchHexLabel');
     const swImg = document.getElementById('batchSwatchPreviewImg');
     const emptyHint = document.getElementById('batchLogoEmptyHint');
     const prevWrap = document.getElementById('batchLogoPreviewWrap');
     const prevImg = document.getElementById('batchLogoPreviewImg');
 
-    if (hexInp) hexInp.value = spec.hex;
     if (hexLbl) hexLbl.textContent = spec.hex.toUpperCase();
     if (swImg) swImg.src = generateColorSwatchBannerDataUrl(spec);
 
@@ -6147,18 +7536,41 @@ button, input, select, textarea {
   }
 
   async function setStagedBatchLogo(dataUrl) {
-    stagedBatchArtwork.logoDataUrl = dataUrl || null;
-    stagedBatchArtwork.manualHex = null;
-    if (dataUrl) {
-      const hex = await extractDominantLogoHexFromDataUrl(dataUrl);
-      stagedBatchArtwork.detectedHex = hex;
-      refreshBatchArtworkPreviewUI();
-      const spec = getActiveStagedSwatchSpec('RASPBERRY/147-64-24');
-      showToast(`Logo staged — auto-detected swatch color ${spec.hex.toUpperCase()} for "${spec.name}"`, 'success');
-    } else {
+    if (!dataUrl) {
+      stagedBatchArtwork.coloroCropDataUrl = null;
+      stagedBatchArtwork.logoDataUrl = null;
       stagedBatchArtwork.detectedHex = null;
+      stagedBatchArtwork.detectedColoro = null;
+      stagedBatchArtwork.manualHex = null;
       refreshBatchArtworkPreviewUI();
+      return;
     }
+
+    stagedBatchArtwork.manualHex = null;
+    stagedBatchArtwork.coloroCropDataUrl = null;
+    let finalLogoUrl = dataUrl;
+    let croppedSwatchHex = null;
+
+    if (window.cropTechpackImageRegions) {
+      const cropped = await window.cropTechpackImageRegions(dataUrl);
+      if (cropped.socklinerCropDataUrl) {
+        finalLogoUrl = cropped.socklinerCropDataUrl;
+      }
+      if (cropped.swatchHex) {
+        croppedSwatchHex = cropped.swatchHex;
+      }
+    }
+
+    stagedBatchArtwork.logoDataUrl = finalLogoUrl;
+    const hex = croppedSwatchHex || await extractDominantLogoHexFromDataUrl(finalLogoUrl);
+    stagedBatchArtwork.detectedHex = hex;
+    stagedBatchArtwork.detectedColoro = (hex && window.lookupNearestColoroByHex)
+      ? window.lookupNearestColoroByHex(hex)
+      : null;
+
+    refreshBatchArtworkPreviewUI();
+    const spec = getActiveStagedSwatchSpec('RASPBERRY/147-64-24');
+    showToast(`Logo staged — matched "${spec.name}" (${spec.code || spec.hex.toUpperCase()})`, 'success');
   }
 
   (function initBatchArtworkStagingEvents() {
@@ -6167,8 +7579,7 @@ button, input, select, textarea {
     const upBtn = document.getElementById('batchLogoUploadBtn');
     const clrBtn = document.getElementById('batchLogoClearBtn');
     const colorTextInp = document.getElementById('batchLogoColorInput');
-    const hexInp = document.getElementById('batchSwatchHexInput');
-
+    
     if (colorTextInp) {
       colorTextInp.addEventListener('input', () => {
         // When typing colorway name without a staged image or manual hex override, let named fallback update
@@ -6179,13 +7590,6 @@ button, input, select, textarea {
           e.preventDefault();
           document.getElementById('generateBatchRowsBtn').click();
         }
-      });
-    }
-
-    if (hexInp) {
-      hexInp.addEventListener('input', () => {
-        stagedBatchArtwork.manualHex = normalizeHexColor(hexInp.value);
-        refreshBatchArtworkPreviewUI();
       });
     }
 
@@ -6255,15 +7659,17 @@ button, input, select, textarea {
   // Assign 1st Picture (Auto Color Swatch) & 2nd Picture (Staged Logo or Auto Sketch) to lead pack rows
   function populateGeneratedItemsArtwork(itemsList, fallbackColorway, rule, sh) {
     const spec = getActiveStagedSwatchSpec(fallbackColorway);
-    const shouldAttachAutoSwatch = spec.hasStagedLogo || spec.hasExplicitInput || Boolean(stagedBatchArtwork.manualHex);
+    const shouldAttachAutoSwatch = Boolean(stagedBatchArtwork.coloroCropDataUrl) || spec.hasStagedLogo || spec.hasExplicitInput || Boolean(stagedBatchArtwork.manualHex);
     const swatchDataUrl = shouldAttachAutoSwatch
-      ? generateColorSwatchBannerDataUrl(spec)
+      ? (stagedBatchArtwork.coloroCropDataUrl || generateColorSwatchBannerDataUrl(spec))
       : null;
 
     itemsList.forEach(it => {
       if (!it.mergePicWithAbove) {
         if (shouldAttachAutoSwatch) {
-          it.swatchMeta = { name: spec.name, code: spec.code, hex: spec.hex, autoGenerated: true };
+          it.swatchMeta = stagedBatchArtwork.coloroCropDataUrl
+            ? { name: spec.name, code: spec.code, hex: spec.hex, croppedFromTechpack: true, customImage: true }
+            : { name: spec.name, code: spec.code, hex: spec.hex, autoGenerated: true };
           it.pictureColor = swatchDataUrl;
         }
         if (stagedBatchArtwork.logoDataUrl) {
@@ -6342,8 +7748,24 @@ button, input, select, textarea {
     const hexCol = document.getElementById('swEditHexColor');
     const hexTxt = document.getElementById('swEditHexText');
 
-    nameInp.addEventListener('input', updateSwatchPopoverPreview);
-    codeInp.addEventListener('input', updateSwatchPopoverPreview);
+    nameInp.addEventListener('input', () => {
+      const hit = window.lookupColoroByName ? window.lookupColoroByName(nameInp.value) : null;
+      if (hit) {
+        codeInp.value = hit.code;
+        hexCol.value = hit.hex;
+        hexTxt.value = hit.hex.toUpperCase();
+      }
+      updateSwatchPopoverPreview();
+    });
+    codeInp.addEventListener('input', () => {
+      const hit = window.lookupColoroByCode ? window.lookupColoroByCode(codeInp.value) : null;
+      if (hit) {
+        nameInp.value = hit.name;
+        hexCol.value = hit.hex;
+        hexTxt.value = hit.hex.toUpperCase();
+      }
+      updateSwatchPopoverPreview();
+    });
     hexCol.addEventListener('input', () => {
       hexTxt.value = hexCol.value.toUpperCase();
       updateSwatchPopoverPreview();
@@ -6405,12 +7827,160 @@ button, input, select, textarea {
     });
   })();
 
+
+  // ---- Word / Phrase Highlight Popover Logic ----
+  let activeHlTarget = null;
+  let activeHlColor = 'yellow';
+
+  function closeWordHighlightPopover() {
+    document.getElementById('wordHighlightPopover')?.classList.add('hidden');
+    activeHlTarget = null;
+  }
+
+  function renderHighlightPopoverChips() {
+    const box = document.getElementById('hlExistingChips');
+    if (!box || !activeHlTarget) return;
+    const sh = getActiveSheet();
+    const item = sh?.items?.[activeHlTarget.idx];
+    const hList = getItemHighlights(item, activeHlTarget.field);
+    if (!hList.length) {
+      box.innerHTML = `<span style="font-size:10.5px;color:#64748b;">No highlights on this cell yet. Select text in the cell or type a word above.</span>`;
+      return;
+    }
+    box.innerHTML = hList.map((h, i) => {
+      const cls = HL_COLOR_CLASSES[h.color] || 'hl-mark-yellow';
+      return `
+        <span class="hl-chip-badge ${cls}">
+          <span>${escHtml(h.phrase)}</span>
+          <button type="button" data-rm-hl="${i}" style="border:none;background:none;cursor:pointer;font-weight:800;padding:0 2px;color:#0f172a;" title="Remove highlight">✕</button>
+        </span>
+      `;
+    }).join('');
+  }
+
+  function openWordHighlightPopover(anchorEl, idx, fieldName) {
+    const sh = getActiveSheet();
+    const item = sh?.items?.[idx];
+    if (!item) return;
+
+    closeSwatchEditorPopover();
+    closeSupplierPopover();
+    activeHlTarget = { idx, field: fieldName };
+
+    let selectedSubstr = '';
+    const tbody = anchorEl.closest('tbody');
+    const cellInput = tbody?.querySelector(`[data-field="${fieldName}"][data-idx="${idx}"]`);
+    if (cellInput && typeof cellInput.selectionStart === 'number' && cellInput.selectionEnd > cellInput.selectionStart) {
+      selectedSubstr = cellInput.value.slice(cellInput.selectionStart, cellInput.selectionEnd).trim();
+    }
+
+    const phraseInp = document.getElementById('hlPhraseInput');
+    phraseInp.value = selectedSubstr;
+    renderHighlightPopoverChips();
+
+    const pop = document.getElementById('wordHighlightPopover');
+    pop.classList.remove('hidden');
+
+    const rect = anchorEl.getBoundingClientRect();
+    const popW = pop.offsetWidth || 280;
+    const popH = pop.offsetHeight || 220;
+    const top = (window.innerHeight - rect.bottom < popH + 14)
+      ? Math.max(8, rect.top - popH - 6)
+      : rect.bottom + 6;
+    const left = Math.min(window.innerWidth - popW - 10, Math.max(8, rect.left - popW + 24));
+    pop.style.top = `${top}px`;
+    pop.style.left = `${left}px`;
+    phraseInp.focus();
+    phraseInp.select();
+  }
+
+  (function initWordHighlightPopoverEvents() {
+    const pop = document.getElementById('wordHighlightPopover');
+    if (!pop) return;
+
+    document.getElementById('hlPopCloseBtn').addEventListener('click', closeWordHighlightPopover);
+
+    document.getElementById('hlColorChoices').addEventListener('click', (e) => {
+      const dot = e.target.closest('[data-hl-color]');
+      if (!dot) return;
+      activeHlColor = dot.dataset.hlColor || 'yellow';
+      document.querySelectorAll('#hlColorChoices .hl-swatch-dot').forEach(d => {
+        d.classList.toggle('selected', d === dot);
+      });
+    });
+
+    document.getElementById('hlAddBtn').addEventListener('click', () => {
+      if (!activeHlTarget) return;
+      const phrase = document.getElementById('hlPhraseInput').value.trim();
+      if (!phrase) {
+        showToast('Enter or select a word/phrase to highlight.', 'warning');
+        return;
+      }
+      const sh = getActiveSheet();
+      const item = sh?.items?.[activeHlTarget.idx];
+      if (!item) return;
+      if (!Array.isArray(item.highlights)) item.highlights = [];
+      item.highlights = item.highlights.filter(
+        h => !(h.field === activeHlTarget.field && h.phrase.toLowerCase() === phrase.toLowerCase())
+      );
+      item.highlights.push({
+        field: activeHlTarget.field,
+        phrase,
+        color: activeHlColor
+      });
+      document.getElementById('hlPhraseInput').value = '';
+      renderHighlightPopoverChips();
+      renderLiveExcelPaper();
+      showToast(`Highlighted "${phrase}"`, 'success');
+    });
+
+    document.getElementById('hlPhraseInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('hlAddBtn').click();
+      }
+    });
+
+    document.getElementById('hlExistingChips').addEventListener('click', (e) => {
+      const rmBtn = e.target.closest('[data-rm-hl]');
+      if (!rmBtn || !activeHlTarget) return;
+      const rmIdx = Number(rmBtn.dataset.rmHl);
+      const sh = getActiveSheet();
+      const item = sh?.items?.[activeHlTarget.idx];
+      if (!item || !Array.isArray(item.highlights)) return;
+      const scoped = getItemHighlights(item, activeHlTarget.field);
+      const targetObj = scoped[rmIdx];
+      if (targetObj) {
+        item.highlights = item.highlights.filter(h => h !== targetObj);
+        renderHighlightPopoverChips();
+        renderLiveExcelPaper();
+      }
+    });
+
+    document.getElementById('hlClearAllBtn').addEventListener('click', () => {
+      if (!activeHlTarget) return;
+      const sh = getActiveSheet();
+      const item = sh?.items?.[activeHlTarget.idx];
+      if (!item || !Array.isArray(item.highlights)) return;
+      item.highlights = item.highlights.filter(h => h.field !== activeHlTarget.field);
+      renderHighlightPopoverChips();
+      renderLiveExcelPaper();
+      showToast('Cleared highlights for this cell', 'info');
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!pop.classList.contains('hidden') && !pop.contains(e.target) && !e.target.closest('[data-hl-open]')) {
+        closeWordHighlightPopover();
+      }
+    });
+  })();
+
   function addFullGenderPackToActiveSheet(silent = false) {
     const sh = getActiveSheet();
     const rule = getActiveSheetRule();
     if (!sh || !rule) return;
 
-    const logoColor = document.getElementById('batchLogoColorInput').value.trim() || 'TEAM RED/010-35-35';
+    const logoColor = document.getElementById('batchLogoColorInput').value.trim() || (stagedBatchArtwork.detectedColoro ? `${stagedBatchArtwork.detectedColoro.name}/${stagedBatchArtwork.detectedColoro.code}` : 'TEAM RED/010-35-35');
     const procOverride = document.getElementById('batchProcessSelect').value || '';
     const mergeChoice = document.getElementById('batchMergePicSelect').value;
     const mode = mergeChoice === 'rule' ? rule.picGroupMode : mergeChoice;
@@ -6451,7 +8021,7 @@ button, input, select, textarea {
     const rule = getActiveSheetRule();
     if (!sh || !rule) return;
     const g0 = rule.genderRules?.[0];
-    const logoColor = document.getElementById('batchLogoColorInput').value.trim() || 'BLACK/145-17-00';
+    const logoColor = document.getElementById('batchLogoColorInput').value.trim() || (stagedBatchArtwork.detectedColoro ? `${stagedBatchArtwork.detectedColoro.name}/${stagedBatchArtwork.detectedColoro.code}` : 'BLACK/145-17-00');
     const item = createItemFromRule(rule, {
       art: '',
       gender: g0?.gender || 'G',
@@ -6487,7 +8057,7 @@ button, input, select, textarea {
       return;
     }
 
-    const logoColor = document.getElementById('batchLogoColorInput').value.trim() || 'BLACK/145-17-00';
+    const logoColor = document.getElementById('batchLogoColorInput').value.trim() || (stagedBatchArtwork.detectedColoro ? `${stagedBatchArtwork.detectedColoro.name}/${stagedBatchArtwork.detectedColoro.code}` : 'BLACK/145-17-00');
     const procOverride = document.getElementById('batchProcessSelect').value || '';
     const mergeChoice = document.getElementById('batchMergePicSelect').value;
     const mode = mergeChoice === 'rule' ? rule.picGroupMode : mergeChoice;
@@ -6538,6 +8108,137 @@ button, input, select, textarea {
     renderLiveExcelPaper();
     showToast(count ? `Generated ${count} sockliner schematic preview(s)` : 'All Picture cells already have artwork', 'info');
   });
+
+  
+  // --------------------------------------------------------------------------
+  // 7B. TECHPACK PDF AUTO-DETECTION & DIRECT SHEET INSERTION
+  // --------------------------------------------------------------------------
+  async function handleTechpackPdfFile(file) {
+    if (!file) return;
+    try {
+      showToast(`Scanning Techpack PDF "${file.name}"...`, 'info');
+      const parsed = await window.parseNewBalanceTechpackPdf(file);
+
+      let sh = getActiveSheet();
+      if (parsed.modelName) {
+        const normModel = parsed.modelName.toUpperCase();
+        const digits = (normModel.match(/\d{3,4}L?/) || [''])[0];
+        const matchedRule = appState.modelRules.find(r =>
+          r.name.toUpperCase() === normModel ||
+          (digits && r.name.toUpperCase().includes(digits) && (/KIDS/.test(normModel) === /KIDS/.test(r.name.toUpperCase())))
+        ) || appState.modelRules.find(r => digits && r.name.toUpperCase().includes(digits));
+
+        if (matchedRule && sh && sh.modelRuleId !== matchedRule.id) {
+          sh.modelRuleId = matchedRule.id;
+          sh.header.model = matchedRule.name;
+          sh.name = matchedRule.sheetTab || matchedRule.name;
+        } else if (!matchedRule && sh) {
+          sh.header.model = normModel;
+          sh.name = normModel.slice(0, 31);
+        }
+      }
+
+      const rule = getActiveSheetRule();
+
+      // Auto-register Cover material from Techpack PDF into Cover Presets if new
+      if (parsed.detectedCoverDesc) {
+        const covSup = ensureSupplierRegistered(parsed.detectedCoverSupplier || rule.coverSupplier);
+        if (!findMatchingPreset(appState.coverPresets, parsed.detectedCoverDesc, covSup)) {
+          appState.coverPresets.push({
+            id: 'cov_pdf_' + Date.now(),
+            description: parsed.detectedCoverDesc,
+            color: 'NO DYE',
+            supplier: covSup,
+            isBuiltIn: false
+          });
+          saveStoredJson(STORAGE_KEYS.COVER_PRESETS, appState.coverPresets);
+        }
+      }
+
+      if (parsed.stage && sh) {
+        if (!appState.stages.includes(parsed.stage)) {
+          appState.stages.push(parsed.stage);
+          saveStoredJson(STORAGE_KEYS.STAGES, appState.stages);
+        }
+        sh.header.stage = parsed.stage;
+      }
+      if (parsed.season && sh) {
+        sh.header.season = parsed.season;
+      }
+
+      const colorInp = document.getElementById('batchLogoColorInput');
+      if (parsed.socklinerColorway && colorInp) {
+        colorInp.value = parsed.socklinerColorway;
+      }
+      if (parsed.suggestedHex) {
+        stagedBatchArtwork.detectedHex = parsed.suggestedHex;
+        stagedBatchArtwork.manualHex = parsed.suggestedHex;
+      }
+      stagedBatchArtwork.coloroCropDataUrl = parsed.coloroSwatchDataUrl || null;
+      if (parsed.logoDataUrl) {
+        stagedBatchArtwork.logoDataUrl = parsed.logoDataUrl;
+        if (!parsed.suggestedHex) {
+          const sampled = await extractDominantLogoHexFromDataUrl(parsed.logoDataUrl);
+          if (sampled) stagedBatchArtwork.detectedHex = sampled;
+        }
+      }
+      refreshBatchArtworkPreviewUI();
+
+      const logoColor = parsed.socklinerColorway || colorInp?.value.trim() || 'BLACK/145-17-00';
+      const procOverride = parsed.detectedProcess || document.getElementById('batchProcessSelect')?.value || '';
+      const mergeChoice = document.getElementById('batchMergePicSelect')?.value || 'rule';
+      const mode = mergeChoice === 'rule' ? rule.picGroupMode : mergeChoice;
+
+      const batchPackId = 'pdf_pack_' + Date.now();
+      let generated = [];
+
+      if (parsed.articles && parsed.articles.length > 0) {
+        generated = parsed.articles.map(art => createItemFromRule(rule, {
+          art,
+          stage: sh.header.stage,
+          packId: batchPackId,
+          logoColor,
+          process: procOverride || undefined,
+          coverDesc: parsed.detectedCoverDesc || rule.coverDesc,
+          coverSupplier: parsed.detectedCoverSupplier || rule.coverSupplier,
+          autoSketch: false
+        }));
+      } else {
+        const modelDigits = (rule.name.match(/\d{3,4}/) || ['574'])[0];
+        const packNum = Math.floor((sh.items.length / Math.max(1, rule.genderRules.length)) + 1);
+        generated = (rule.genderRules || []).map(gr => {
+          const samplePrefix = (gr.prefixes && gr.prefixes[0]) ? gr.prefixes[0] : `${gr.gender}${modelDigits}`;
+          return createItemFromRule(rule, {
+            art: `${samplePrefix}${String(packNum).padStart(2, '0')}A`,
+            gender: gr.gender,
+            stage: sh.header.stage,
+            packId: batchPackId,
+            logoColor,
+            process: procOverride || gr.process || rule.defaultProcess,
+            coverDesc: parsed.detectedCoverDesc || rule.coverDesc,
+            coverSupplier: parsed.detectedCoverSupplier || rule.coverSupplier,
+            autoSketch: false
+          });
+        });
+      }
+
+      applyPackPictureGrouping(generated, mode);
+      populateGeneratedItemsArtwork(generated, logoColor, rule, sh);
+
+      sh.items.push(...generated);
+      setStagedBatchLogo(null);
+      renderAll();
+
+      const artSummary = parsed.articles?.length ? parsed.articles.join(', ') : `${generated.length} pack rows`;
+      showToast(
+        `Techpack PDF imported! Detected ${logoColor} · ${artSummary} → inserted into "${sh.name}"!`,
+        'success'
+      );
+    } catch (err) {
+      console.error('Techpack PDF parse error:', err);
+      showToast('Could not read Techpack PDF: ' + err.message, 'error');
+    }
+  }
 
   // Existing .xlsx Import (File input & Drag-and-Drop)
   async function handleImportedXlsxFile(file) {
@@ -7594,6 +9295,7 @@ button, input, select, textarea {
       a.click();
       URL.revokeObjectURL(url);
       showToast(`Exported "${fileName}" (${appState.sheets.length} sheet(s), ${totalItems} items)!`, 'success');
+      hasUnexportedWork = false;
     } catch (err) {
       console.error('Excel export failed:', err);
       showToast('Excel export failed: ' + err.message, 'error');
@@ -7721,9 +9423,9 @@ button, input, select, textarea {
           chunkRows += `
             <tr>
               <td rowspan="3" style="text-align:center;">${globalNo}</td>
-              <td style="height:${dens[0]}pt;">${escHtml(it.coverDesc)}</td>
+              <td style="height:${dens[0]}pt;">${renderHighlightedTextHtml(it.coverDesc, getItemHighlights(it, 'coverDesc'))}</td>
               <td rowspan="3" style="text-align:center;font-size:8.5pt;">${escHtml(it.art)}</td>
-              <td style="text-align:center;">${escHtml(it.coverColor)}</td>
+              <td style="text-align:center;">${renderHighlightedTextHtml(it.coverColor, getItemHighlights(it, 'coverColor'))}</td>
               <td></td>
               <td rowspan="3" style="text-align:center;font-size:8.5pt;">${escHtml(it.gender)}</td>
               <td rowspan="3" style="text-align:center;font-size:8.5pt;">${escHtml(it.size)}</td>
@@ -7732,7 +9434,7 @@ button, input, select, textarea {
               <td style="text-align:center;">${escHtml(it.coverSupplier)}</td>
               <td style="text-align:center;">SOCKLINER COVER</td>
               <td rowspan="3" style="text-align:center;">${escHtml(it.stage)}</td>
-              <td style="text-align:center;white-space:pre-line;line-height:1.15;">${escHtml(it.coverRemark)}</td>
+              <td style="text-align:center;white-space:pre-line;line-height:1.15;">${renderHighlightedTextHtml(it.coverRemark, getItemHighlights(it, 'coverRemark'))}</td>
               ${picTd}
             </tr>
             <tr>
@@ -7744,11 +9446,11 @@ button, input, select, textarea {
               <td style="text-align:center;font-size:6.2pt;font-weight:700;">${sh.showProcessInMidRow ? escHtml(`PROCESS: ${it.process}`) : ''}</td>
             </tr>
             <tr>
-              <td style="height:${dens[2]}pt;">${escHtml(it.insertDesc)}</td>
-              <td style="text-align:center;">${escHtml(it.insertColor)}</td>
+              <td style="height:${dens[2]}pt;">${renderHighlightedTextHtml(it.insertDesc, getItemHighlights(it, 'insertDesc'))}</td>
+              <td style="text-align:center;">${renderHighlightedTextHtml(it.insertColor, getItemHighlights(it, 'insertColor'))}</td>
               <td style="text-align:center;font-weight:700;font-size:8pt;">${escHtml(it.thickness)}</td>
               <td style="text-align:center;">${escHtml(it.insertSupplier)}</td>
-              <td style="text-align:center;line-height:1.15;">${escHtml(it.insertRemark)}</td>
+              <td style="text-align:center;line-height:1.15;">${renderHighlightedTextHtml(it.insertRemark, getItemHighlights(it, 'insertRemark'))}</td>
             </tr>
           `;
         }
@@ -7877,15 +9579,19 @@ try {
         });
         bundled = '<!DOCTYPE html>\n' + clone.outerHTML.replace('<head>', () => `<head>\n${bootstrapState}`);
       } else {
-        const [cssResp, xlsxResp, appResp, htmlResp] = await Promise.all([
+        const [cssResp, xlsxResp, colResp, pdfResp, appResp, htmlResp] = await Promise.all([
           fetch('./styles.css'),
           fetch('./xlsx-exporter.js'),
+          fetch('./coloro-catalog.js'),
+          fetch('./pdf-techpack-parser.js'),
           fetch('./app.js'),
           fetch('./index.html')
         ]);
-        const [cssTxt, xlsxTxt, appTxt, htmlTxt] = await Promise.all([
+        const [cssTxt, xlsxTxt, colTxt, pdfTxt, appTxt, htmlTxt] = await Promise.all([
           cssResp.text(),
           xlsxResp.text(),
+          colResp.text(),
+          pdfResp.text(),
           appResp.text(),
           htmlResp.text()
         ]);
@@ -7893,6 +9599,8 @@ try {
         bundled = htmlTxt
           .replace('<link rel="stylesheet" href="./styles.css" />', () => `<style>${cssTxt.replace(/<\/style>/gi, '<\\/style>')}</style>\n${bootstrapState}`)
           .replace('<script src="./xlsx-exporter.js"><\/script>', () => `<script>${xlsxTxt.replace(/<\/script>/gi, '<\\/script>')}<\/script>`)
+          .replace('<script src="./coloro-catalog.js"><\/script>', () => `<script>${colTxt.replace(/<\/script>/gi, '<\\/script>')}<\/script>`)
+          .replace('<script src="./pdf-techpack-parser.js"><\/script>', () => `<script>${pdfTxt.replace(/<\/script>/gi, '<\\/script>')}<\/script>`)
           .replace('<script src="./app.js"><\/script>', () => `<script>${appTxt.replace(/<\/script>/gi, '<\\/script>')}<\/script>`);
       }
 
@@ -7939,6 +9647,28 @@ try {
       items: []
     }
   ];
+  // Populate Coloro All-Season datalists for instant autocomplete
+  if (Array.isArray(window.COLORO_CATALOG)) {
+    const cwDl = document.getElementById('coloroColorwayPresets');
+    const nmDl = document.getElementById('coloroNamePresets');
+    const cdDl = document.getElementById('coloroCodePresets');
+    if (cwDl) {
+      cwDl.innerHTML = window.COLORO_CATALOG.map(c =>
+        `<option value="${escHtml(c.name)}/${escHtml(c.code)}">${escHtml(c.name)} (${escHtml(c.season)})</option>`
+      ).join('');
+    }
+    if (nmDl) {
+      nmDl.innerHTML = window.COLORO_CATALOG.map(c =>
+        `<option value="${escHtml(c.name)}">${escHtml(c.code)} · ${escHtml(c.season)}</option>`
+      ).join('');
+    }
+    if (cdDl) {
+      cdDl.innerHTML = window.COLORO_CATALOG.map(c =>
+        `<option value="${escHtml(c.code)}">${escHtml(c.name)} (${escHtml(c.season)})</option>`
+      ).join('');
+    }
+  }
+
   appState.activeSheetIdx = 0;
   renderAll();
 })();
