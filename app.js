@@ -524,6 +524,248 @@
     return found;
   }
 
+  // Parse "RASPBERRY/147-64-24" (or Remark text) into { name, code, fallbackHex }
+  function parseLogoColorwayText(rawInput, fallbackRemark = '') {
+    const cleaned = String(rawInput || '').trim();
+    if (cleaned) {
+      // Take primary colorway if comma/semicolon separated
+      const firstSeg = cleaned.split(/[,;\n]+/)[0].trim();
+      const slashIdx = firstSeg.indexOf('/');
+      let name = '';
+      let code = '';
+      if (slashIdx >= 0) {
+        name = firstSeg.slice(0, slashIdx).trim().toUpperCase();
+        code = firstSeg.slice(slashIdx + 1).trim().toUpperCase();
+      } else {
+        const codeMatch = firstSeg.match(/(\d{3}-\d{2}-\d{2})/);
+        if (codeMatch) {
+          code = codeMatch[1];
+          name = firstSeg.replace(codeMatch[1], '').replace(/[:\-/]+$/, '').trim().toUpperCase() || 'LOGO COLOR';
+        } else {
+          name = firstSeg.toUpperCase();
+          code = '';
+        }
+      }
+      name = name.replace(/^COLORO\s*:?\s*/i, '').trim() || 'LOGO COLOR';
+      code = code.replace(/^COLORO\s*(?:REF\s*#?)?:?\s*/i, '').trim();
+      let fallbackHex = '#334155';
+      for (const [kw, h] of NAMED_SWATCH_HEX) {
+        if (name.includes(kw)) {
+          fallbackHex = h;
+          break;
+        }
+      }
+      if (name === 'RASPBERRY') fallbackHex = '#d678ad';
+      return { name, code, fallbackHex };
+    }
+
+    // Fallback: extract first colorway from Remark text
+    const sw = resolveColorSwatches(fallbackRemark)[0];
+    return {
+      name: sw?.name || 'PRIMARY LOGO',
+      code: sw?.code && sw.code !== 'COLORO' ? sw.code : '145-17-00',
+      fallbackHex: sw?.hex || '#1e293b'
+    };
+  }
+
+  function normalizeHexColor(hex, fallback = '#334155') {
+    const s = String(hex || '').trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(s)) return s.toLowerCase();
+    if (/^#[0-9a-fA-F]{3}$/.test(s)) {
+      return ('#' + s[1] + s[1] + s[2] + s[2] + s[3] + s[3]).toLowerCase();
+    }
+    return fallback;
+  }
+
+  // Renders crisp Coloro Swatch Banner PNG matching NB/PWI format:
+  // Top-left: COLOR NAME, Bottom-left: COLORO: 147-64-24, Filled with exact hex color
+  function generateColorSwatchBannerDataUrl({ name, code, hex }) {
+    const cleanName = String(name || 'LOGO COLOR').trim().toUpperCase();
+    const cleanCode = String(code || '').trim().toUpperCase();
+    const fillHex = normalizeHexColor(hex, '#d678ad');
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 440;
+    canvas.height = 96;
+    const ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = fillHex;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Perceived luminance for crisp white vs dark text contrast
+    const r = parseInt(fillHex.slice(1, 3), 16);
+    const g = parseInt(fillHex.slice(3, 5), 16);
+    const b = parseInt(fillHex.slice(5, 7), 16);
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    const textCol = lum > 0.76 ? '#0f172a' : '#ffffff';
+
+    if (lum > 0.88) {
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(1, 1, canvas.width - 2, canvas.height - 2);
+    }
+
+    ctx.fillStyle = textCol;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+
+    // Fit long color names cleanly across banner width
+    let nameFontPx = 31;
+    ctx.font = `800 ${nameFontPx}px Arial, Helvetica, sans-serif`;
+    while (nameFontPx > 17 && ctx.measureText(cleanName).width > canvas.width - 24) {
+      nameFontPx -= 2;
+      ctx.font = `800 ${nameFontPx}px Arial, Helvetica, sans-serif`;
+    }
+
+    if (cleanCode) {
+      ctx.fillText(cleanName, 12, 39);
+      const prefix = 'COLORO: ';
+      ctx.font = '800 21px Arial, Helvetica, sans-serif';
+      ctx.fillText(prefix, 12, 83);
+      const prefixW = ctx.measureText(prefix).width;
+
+      let codeFontPx = 36;
+      ctx.font = `800 ${codeFontPx}px Arial, Helvetica, sans-serif`;
+      while (codeFontPx > 20 && prefixW + ctx.measureText(cleanCode).width > canvas.width - 22) {
+        codeFontPx -= 2;
+        ctx.font = `800 ${codeFontPx}px Arial, Helvetica, sans-serif`;
+      }
+      ctx.fillText(cleanCode, 12 + prefixW + 2, 84);
+    } else {
+      ctx.fillText(cleanName, 12, 60);
+    }
+
+    return canvas.toDataURL('image/png');
+  }
+
+  // Automatically extract the dominant graphic/logo hex color from a pasted sockliner/logo image
+  // (ignores white background AND black/charcoal sockliner outline strokes unless the logo itself is black!)
+  function extractDominantLogoHexFromDataUrl(dataUrl) {
+    return new Promise((resolve) => {
+      if (!dataUrl) {
+        resolve(null);
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxSide = 160;
+          const scale = Math.min(1, maxSide / Math.max(1, img.width, img.height));
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
+          const cv = document.createElement('canvas');
+          cv.width = w;
+          cv.height = h;
+          const ctx = cv.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const data = ctx.getImageData(0, 0, w, h).data;
+
+          const chromaBuckets = new Map();
+          const darkBuckets = new Map();
+          let chromaWeightTotal = 0;
+          let darkCount = 0;
+
+          for (let i = 0; i < data.length; i += 4) {
+            const a = data[i + 3];
+            if (a < 110) continue;
+            // Composite semi-transparent pixels over white
+            const alpha = a / 255;
+            const r = Math.round(data[i] * alpha + 255 * (1 - alpha));
+            const g = Math.round(data[i + 1] * alpha + 255 * (1 - alpha));
+            const b = Math.round(data[i + 2] * alpha + 255 * (1 - alpha));
+
+            const max = Math.max(r, g, b);
+            const min = Math.min(r, g, b);
+            const delta = max - min;
+            const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+            const sat = max === 0 ? 0 : delta / max;
+
+            // Ignore white / near-white paper background
+            if (lum > 0.93 && sat < 0.12) continue;
+
+            // Quantize into 16-level RGB bins while accumulating exact RGB averages
+            const qr = r >> 4;
+            const qg = g >> 4;
+            const qb = b >> 4;
+            const key = (qr << 8) | (qg << 4) | qb;
+
+            if (sat >= 0.16 && delta >= 20 && lum > 0.07) {
+              // Chromatic logo pixel (e.g. Raspberry pink, Team Red, Violet Crush, Sky Blue, pastel tones)
+              // Weight slightly higher toward center of image (where NB logo sits inside heel contour)
+              const pxIdx = i >> 2;
+              const px = pxIdx % w;
+              const py = Math.floor(pxIdx / w);
+              const inCenter = (px > w * 0.18 && px < w * 0.82 && py > h * 0.18 && py < h * 0.85) ? 1.45 : 1.0;
+              const weight = (0.6 + sat) * inCenter;
+              let bkt = chromaBuckets.get(key);
+              if (!bkt) {
+                bkt = { w: 0, count: 0, rSum: 0, gSum: 0, bSum: 0 };
+                chromaBuckets.set(key, bkt);
+              }
+              bkt.w += weight;
+              bkt.count += 1;
+              bkt.rSum += r;
+              bkt.gSum += g;
+              bkt.bSum += b;
+              chromaWeightTotal += weight;
+            } else if (lum < 0.82) {
+              // Achromatic grey / black pixel (could be sockliner contour OR a black/grey logo)
+              const pxIdx = i >> 2;
+              const px = pxIdx % w;
+              const py = Math.floor(pxIdx / w);
+              const inInnerLogoZone = (px > w * 0.25 && px < w * 0.75 && py > h * 0.25 && py < h * 0.82);
+              const wDark = inInnerLogoZone ? 1.5 : 0.6;
+              let bkt = darkBuckets.get(key);
+              if (!bkt) {
+                bkt = { w: 0, count: 0, rSum: 0, gSum: 0, bSum: 0 };
+                darkBuckets.set(key, bkt);
+              }
+              bkt.w += wDark;
+              bkt.count += 1;
+              bkt.rSum += r;
+              bkt.gSum += g;
+              bkt.bSum += b;
+              darkCount += 1;
+            }
+          }
+
+          const toHex = (bkt) => {
+            const rr = Math.round(bkt.rSum / bkt.count);
+            const gg = Math.round(bkt.gSum / bkt.count);
+            const bb = Math.round(bkt.bSum / bkt.count);
+            return '#' + [rr, gg, bb].map(v => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('');
+          };
+
+          // Pick dominant chromatic cluster if meaningful colored logo pixels exist (> 15 pixels)
+          let bestChroma = null;
+          for (const bkt of chromaBuckets.values()) {
+            if (!bestChroma || bkt.w > bestChroma.w) bestChroma = bkt;
+          }
+          if (bestChroma && (bestChroma.count >= 12 || chromaWeightTotal > 18)) {
+            resolve(toHex(bestChroma));
+            return;
+          }
+
+          // Otherwise logo itself is black / grey -> pick dominant inner dark/grey cluster
+          let bestDark = null;
+          for (const bkt of darkBuckets.values()) {
+            if (!bestDark || bkt.w > bestDark.w) bestDark = bkt;
+          }
+          if (bestDark && darkCount > 0) {
+            resolve(toHex(bestDark));
+            return;
+          }
+
+          resolve(null);
+        } catch (err) {
+          resolve(null);
+        }
+      };
+      img.onerror = () => resolve(null);
+      img.src = dataUrl;
+    });
+  }
+
   function generateSocklinerSketchDataUrl(opts) {
     const process = String(opts.process || 'Screen Print').toLowerCase();
     const remark = String(opts.coverRemark || '');
@@ -838,6 +1080,8 @@
       insertRemark: opts.insertRemark ?? (gRule?.insertRemarkTpl || 'WThickness EVA 4mm, W/ Hardness 35+/_3 W/ skived arch'),
       mergePicWithAbove: Boolean(opts.mergePicWithAbove),
       packId: opts.packId || null,
+      logoColorInput: opts.logoColor || '',
+      swatchMeta: opts.swatchMeta ? { ...opts.swatchMeta } : null,
       pictureColor: opts.pictureColor || null,
       picture: opts.picture || null
     };
@@ -1292,18 +1536,19 @@
           picCellHtml = `
             <td rowspan="${rowSpan}" class="${spanCount > 1 ? 'picture-Merged-tall' : ''}">
               <div class="picture-box">
-                <!-- 1st Picture: Color Swatch -->
-                <div class="pic-slot-zone pic-slot-color" tabindex="0" data-pic-idx="${idx}" data-pic-slot="pictureColor" title="1st: Click & Ctrl+V to paste Color Swatch, or drop image">
+                <!-- 1st Picture: Color Swatch (Auto-generated or pasted, click Edit to customize Name / Coloro / Hex) -->
+                <div class="pic-slot-zone pic-slot-color" tabindex="0" data-pic-idx="${idx}" data-pic-slot="pictureColor" title="1st: Color Swatch — Click 'Edit' to customize Name/Coloro/Hex, or Ctrl+V / Drop image">
                   ${hasColorImg ? `
                     <img src="${escHtml(item.pictureColor)}" alt="Color Swatch ${idx + 1}" />
+                    <button type="button" class="pic-slot-edit" data-edit-swatch="${idx}" title="Edit Color Name, Coloro Code &amp; Hex">Edit</button>
                     <button type="button" class="pic-slot-clear" data-clear-pic="${idx}" data-pic-slot="pictureColor" title="Remove Color Swatch">✕</button>
                   ` : `
-                    <div class="pic-slot-label">1. Color Swatch (Ctrl+V / Drop)</div>
+                    <div class="pic-slot-label" data-edit-swatch="${idx}">1. Color Swatch (Click to Edit / Ctrl+V)</div>
                   `}
                 </div>
 
                 <!-- 2nd Picture: Logo / Sockliner Artwork -->
-                <div class="pic-slot-zone pic-slot-logo" tabindex="0" data-pic-idx="${idx}" data-pic-slot="picture" title="2nd: Click & Ctrl+V to paste Logo / Sockliner, or drop image">
+                <div class="pic-slot-zone pic-slot-logo" tabindex="0" data-pic-idx="${idx}" data-pic-slot="picture" title="2nd: Click &amp; Ctrl+V to paste Logo / Sockliner (auto-colors 1st Swatch!), or drop image">
                   ${hasLogoImg ? `
                     <img src="${escHtml(item.picture)}" alt="Sockliner Artwork ${idx + 1}" class="picture-preview-img" />
                     <button type="button" class="pic-slot-clear" data-clear-pic="${idx}" data-pic-slot="picture" title="Remove Logo Artwork">✕</button>
@@ -1313,7 +1558,7 @@
                 </div>
 
                 <div class="picture-overlay-tools" style="font-family:var(--font-sans);">
-                  <button type="button" class="btn btn-light btn-xs" data-upload-pic="${idx}" data-pic-slot="pictureColor">+ Color</button>
+                  <button type="button" class="btn btn-light btn-xs" data-edit-swatch="${idx}" title="Edit or generate 1st Color Swatch (Name, Coloro &amp; Hex)">Color Swatch</button>
                   <button type="button" class="btn btn-light btn-xs" data-upload-pic="${idx}" data-pic-slot="picture">+ Logo</button>
                   <button type="button" class="btn btn-light btn-xs" data-sketch-pic="${idx}" title="Generate schematic from Remark colors">Auto Sketch</button>
                   ${mergeAboveBtn}
@@ -1772,13 +2017,25 @@
     if (delRow) {
       const idx = Number(delRow.dataset.delRow);
       const wasPicOwner = sh.items[idx]?.picture;
-      if (wasPicOwner && sh.items[idx + 1]?.mergePicWithAbove) {
-        sh.items[idx + 1].picture = wasPicOwner;
+      const wasColorOwner = sh.items[idx]?.pictureColor;
+      const wasSwatchMeta = sh.items[idx]?.swatchMeta;
+      if ((wasPicOwner || wasColorOwner) && sh.items[idx + 1]?.mergePicWithAbove) {
+        if (wasPicOwner) sh.items[idx + 1].picture = wasPicOwner;
+        if (wasColorOwner) sh.items[idx + 1].pictureColor = wasColorOwner;
+        if (wasSwatchMeta) sh.items[idx + 1].swatchMeta = { ...wasSwatchMeta };
         sh.items[idx + 1].mergePicWithAbove = false;
       }
       sh.items.splice(idx, 1);
       if (sh.items[0]) sh.items[0].mergePicWithAbove = false;
       renderAll();
+      return;
+    }
+
+    const editSwatchBtn = e.target.closest('[data-edit-swatch]');
+    if (editSwatchBtn) {
+      e.stopPropagation();
+      const idx = Number(editSwatchBtn.dataset.editSwatch);
+      openSwatchEditorPopover(editSwatchBtn, idx);
       return;
     }
 
@@ -1836,6 +2093,7 @@
       const slot = clearPic.dataset.picSlot || 'picture';
       if (sh.items[idx]) {
         sh.items[idx][slot] = null;
+        if (slot === 'pictureColor') sh.items[idx].swatchMeta = null;
         renderLiveExcelPaper();
       }
       return;
@@ -1871,6 +2129,41 @@
     reader.readAsDataURL(file);
   }
 
+  // Apply an image into a sheet row slot; when slot === 'picture' (2nd Logo),
+  // automatically sample its dominant logo hex and generate/update the 1st Color Swatch!
+  async function applyRowPictureWithAutoSwatch(idx, slot, dataUrl, actionVerb = 'Pasted') {
+    const sh = getActiveSheet();
+    const item = sh?.items?.[idx];
+    if (!item) return;
+
+    item[slot] = dataUrl;
+    if (slot === 'pictureColor') {
+      // Custom image directly placed in 1st slot -> mark as manual image so logo paste doesn't overwrite unless cleared/edited
+      item.swatchMeta = { customImage: true };
+      renderLiveExcelPaper();
+      showToast(`${actionVerb} Color Swatch into Row #${idx + 1}!`, 'success');
+      return;
+    }
+
+    // Slot is 'picture' (Logo / Sockliner) -> auto-extract dominant hex & build Coloro Swatch Banner
+    // unless user uploaded a raw custom image into pictureColor
+    if (!item.swatchMeta?.customImage) {
+      const detectedHex = await extractDominantLogoHexFromDataUrl(dataUrl);
+      const parsed = parseLogoColorwayText(item.logoColorInput, item.coverRemark);
+      const name = item.swatchMeta?.name || parsed.name;
+      const code = item.swatchMeta?.code !== undefined ? item.swatchMeta.code : parsed.code;
+      const hex = normalizeHexColor(detectedHex || item.swatchMeta?.hex || parsed.fallbackHex, parsed.fallbackHex);
+      item.swatchMeta = { name, code, hex, autoGenerated: true };
+      item.pictureColor = generateColorSwatchBannerDataUrl({ name, code, hex });
+      renderLiveExcelPaper();
+      showToast(`${actionVerb} Logo & auto-colored "${name}" (${hex.toUpperCase()}) on Row #${idx + 1}!`, 'success');
+      return;
+    }
+
+    renderLiveExcelPaper();
+    showToast(`${actionVerb} Logo into Row #${idx + 1}!`, 'success');
+  }
+
   function triggerPictureFileUpload(idx, slot = 'picture') {
     const inp = document.createElement('input');
     inp.type = 'file';
@@ -1879,12 +2172,7 @@
       const f = inp.files?.[0];
       if (!f) return;
       loadValidatedImageFile(f, (dataUrl) => {
-        const sh = getActiveSheet();
-        if (sh?.items?.[idx]) {
-          sh.items[idx][slot] = dataUrl;
-          renderLiveExcelPaper();
-          showToast(`Uploaded ${slot === 'pictureColor' ? 'Color Swatch' : 'Logo'} into Row #${idx + 1}`, 'success');
-        }
+        applyRowPictureWithAutoSwatch(idx, slot, dataUrl, 'Uploaded');
       });
     };
     inp.click();
@@ -1900,12 +2188,7 @@
       if (ci.type && ci.type.startsWith('image/')) {
         e.preventDefault();
         loadValidatedImageFile(ci.getAsFile(), (dataUrl) => {
-          const sh = getActiveSheet();
-          if (sh?.items?.[idx]) {
-            sh.items[idx][slot] = dataUrl;
-            renderLiveExcelPaper();
-            showToast(`Pasted ${slot === 'pictureColor' ? 'Color Swatch' : 'Logo'} into Row #${idx + 1}!`, 'success');
-          }
+          applyRowPictureWithAutoSwatch(idx, slot, dataUrl, 'Pasted');
         });
         return;
       }
@@ -1935,12 +2218,7 @@
     const file = e.dataTransfer?.files?.[0];
     if (file) {
       loadValidatedImageFile(file, (dataUrl) => {
-        const sh = getActiveSheet();
-        if (sh?.items?.[idx]) {
-          sh.items[idx][slot] = dataUrl;
-          renderLiveExcelPaper();
-          showToast(`Dropped ${slot === 'pictureColor' ? 'Color Swatch' : 'Logo'} into Row #${idx + 1}!`, 'success');
-        }
+        applyRowPictureWithAutoSwatch(idx, slot, dataUrl, 'Dropped');
       });
     }
   });
@@ -2212,6 +2490,312 @@
     }
   }
 
+  // ---- Quick Add Staged Logo + Automatic Coloro Swatch State ----
+  const stagedBatchArtwork = {
+    logoDataUrl: null,
+    detectedHex: null,
+    manualHex: null
+  };
+
+  function getActiveStagedSwatchSpec(defaultColorway = 'TEAM RED/010-35-35') {
+    const rawInput = document.getElementById('batchLogoColorInput')?.value.trim() || '';
+    const parsed = parseLogoColorwayText(rawInput || defaultColorway);
+    const hex = normalizeHexColor(
+      stagedBatchArtwork.manualHex || stagedBatchArtwork.detectedHex || parsed.fallbackHex,
+      parsed.fallbackHex
+    );
+    return {
+      name: parsed.name,
+      code: parsed.code,
+      hex,
+      hasExplicitInput: Boolean(rawInput),
+      hasStagedLogo: Boolean(stagedBatchArtwork.logoDataUrl)
+    };
+  }
+
+  function refreshBatchArtworkPreviewUI() {
+    const spec = getActiveStagedSwatchSpec('RASPBERRY/147-64-24');
+    const hexInp = document.getElementById('batchSwatchHexInput');
+    const hexLbl = document.getElementById('batchSwatchHexLabel');
+    const swImg = document.getElementById('batchSwatchPreviewImg');
+    const emptyHint = document.getElementById('batchLogoEmptyHint');
+    const prevWrap = document.getElementById('batchLogoPreviewWrap');
+    const prevImg = document.getElementById('batchLogoPreviewImg');
+
+    if (hexInp) hexInp.value = spec.hex;
+    if (hexLbl) hexLbl.textContent = spec.hex.toUpperCase();
+    if (swImg) swImg.src = generateColorSwatchBannerDataUrl(spec);
+
+    if (stagedBatchArtwork.logoDataUrl) {
+      emptyHint?.classList.add('hidden');
+      prevWrap?.classList.remove('hidden');
+      if (prevImg) prevImg.src = stagedBatchArtwork.logoDataUrl;
+    } else {
+      emptyHint?.classList.remove('hidden');
+      prevWrap?.classList.add('hidden');
+      if (prevImg) prevImg.removeAttribute('src');
+    }
+  }
+
+  async function setStagedBatchLogo(dataUrl) {
+    stagedBatchArtwork.logoDataUrl = dataUrl || null;
+    stagedBatchArtwork.manualHex = null;
+    if (dataUrl) {
+      const hex = await extractDominantLogoHexFromDataUrl(dataUrl);
+      stagedBatchArtwork.detectedHex = hex;
+      refreshBatchArtworkPreviewUI();
+      const spec = getActiveStagedSwatchSpec('RASPBERRY/147-64-24');
+      showToast(`Logo staged — auto-detected swatch color ${spec.hex.toUpperCase()} for "${spec.name}"`, 'success');
+    } else {
+      stagedBatchArtwork.detectedHex = null;
+      refreshBatchArtworkPreviewUI();
+    }
+  }
+
+  (function initBatchArtworkStagingEvents() {
+    const dz = document.getElementById('batchLogoDropzone');
+    const fileInp = document.getElementById('batchLogoFileInput');
+    const upBtn = document.getElementById('batchLogoUploadBtn');
+    const clrBtn = document.getElementById('batchLogoClearBtn');
+    const colorTextInp = document.getElementById('batchLogoColorInput');
+    const hexInp = document.getElementById('batchSwatchHexInput');
+
+    if (colorTextInp) {
+      colorTextInp.addEventListener('input', () => {
+        // When typing colorway name without a staged image or manual hex override, let named fallback update
+        refreshBatchArtworkPreviewUI();
+      });
+      colorTextInp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          document.getElementById('generateBatchRowsBtn').click();
+        }
+      });
+    }
+
+    if (hexInp) {
+      hexInp.addEventListener('input', () => {
+        stagedBatchArtwork.manualHex = normalizeHexColor(hexInp.value);
+        refreshBatchArtworkPreviewUI();
+      });
+    }
+
+    if (upBtn && fileInp) {
+      upBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        fileInp.click();
+      });
+      fileInp.addEventListener('change', () => {
+        const f = fileInp.files?.[0];
+        fileInp.value = '';
+        if (f) loadValidatedImageFile(f, (url) => setStagedBatchLogo(url));
+      });
+    }
+
+    if (clrBtn) {
+      clrBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setStagedBatchLogo(null);
+      });
+    }
+
+    if (dz) {
+      dz.addEventListener('paste', (e) => {
+        const clipItems = e.clipboardData?.items || [];
+        for (const ci of clipItems) {
+          if (ci.type && ci.type.startsWith('image/')) {
+            e.preventDefault();
+            loadValidatedImageFile(ci.getAsFile(), (url) => setStagedBatchLogo(url));
+            return;
+          }
+        }
+      });
+      dz.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dz.classList.add('drag-active');
+      });
+      dz.addEventListener('dragleave', () => dz.classList.remove('drag-active'));
+      dz.addEventListener('drop', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dz.classList.remove('drag-active');
+        const f = e.dataTransfer?.files?.[0];
+        if (f) loadValidatedImageFile(f, (url) => setStagedBatchLogo(url));
+      });
+    }
+
+    // Also allow pasting an image directly while cursor is inside ART# or Logo/Graphic Colorway inputs!
+    ['batchArtInput', 'batchLogoColorInput'].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('paste', (e) => {
+        const clipItems = e.clipboardData?.items || [];
+        for (const ci of clipItems) {
+          if (ci.type && ci.type.startsWith('image/')) {
+            e.preventDefault();
+            loadValidatedImageFile(ci.getAsFile(), (url) => setStagedBatchLogo(url));
+            return;
+          }
+        }
+      });
+    });
+
+    refreshBatchArtworkPreviewUI();
+  })();
+
+  // Assign 1st Picture (Auto Color Swatch) & 2nd Picture (Staged Logo or Auto Sketch) to lead pack rows
+  function populateGeneratedItemsArtwork(itemsList, fallbackColorway, rule, sh) {
+    const spec = getActiveStagedSwatchSpec(fallbackColorway);
+    const shouldAttachAutoSwatch = spec.hasStagedLogo || spec.hasExplicitInput || Boolean(stagedBatchArtwork.manualHex);
+    const swatchDataUrl = shouldAttachAutoSwatch
+      ? generateColorSwatchBannerDataUrl(spec)
+      : null;
+
+    itemsList.forEach(it => {
+      if (!it.mergePicWithAbove) {
+        if (shouldAttachAutoSwatch) {
+          it.swatchMeta = { name: spec.name, code: spec.code, hex: spec.hex, autoGenerated: true };
+          it.pictureColor = swatchDataUrl;
+        }
+        if (stagedBatchArtwork.logoDataUrl) {
+          it.picture = stagedBatchArtwork.logoDataUrl;
+        } else {
+          it.picture = generateSocklinerSketchDataUrl({
+            process: it.process,
+            coverRemark: it.coverRemark,
+            model: sh.header.model || rule.name,
+            gender: it.gender
+          });
+        }
+      }
+    });
+  }
+
+  // ---- Inline Sheet Color Swatch Editor Popover ----
+  let activeSwatchEditIdx = null;
+
+  function updateSwatchPopoverPreview() {
+    const name = document.getElementById('swEditNameInput').value.trim().toUpperCase() || 'LOGO COLOR';
+    const code = document.getElementById('swEditCodeInput').value.trim().toUpperCase();
+    const hex = normalizeHexColor(document.getElementById('swEditHexText').value, document.getElementById('swEditHexColor').value);
+    document.getElementById('swEditPreviewImg').src = generateColorSwatchBannerDataUrl({ name, code, hex });
+  }
+
+  function closeSwatchEditorPopover() {
+    document.getElementById('swatchEditorPopover')?.classList.add('hidden');
+    activeSwatchEditIdx = null;
+  }
+
+  function openSwatchEditorPopover(anchorEl, idx) {
+    const sh = getActiveSheet();
+    const item = sh?.items?.[idx];
+    if (!item) return;
+
+    closeSupplierPopover();
+    activeSwatchEditIdx = idx;
+
+    const parsed = parseLogoColorwayText(item.logoColorInput, item.coverRemark);
+    const initName = item.swatchMeta?.name || parsed.name;
+    const initCode = item.swatchMeta?.code !== undefined ? item.swatchMeta.code : parsed.code;
+    const initHex = normalizeHexColor(item.swatchMeta?.hex || parsed.fallbackHex, parsed.fallbackHex);
+
+    const nameInp = document.getElementById('swEditNameInput');
+    const codeInp = document.getElementById('swEditCodeInput');
+    const hexCol = document.getElementById('swEditHexColor');
+    const hexTxt = document.getElementById('swEditHexText');
+
+    nameInp.value = initName;
+    codeInp.value = initCode;
+    hexCol.value = initHex;
+    hexTxt.value = initHex.toUpperCase();
+    updateSwatchPopoverPreview();
+
+    const pop = document.getElementById('swatchEditorPopover');
+    pop.classList.remove('hidden');
+
+    const rect = anchorEl.getBoundingClientRect();
+    const popW = pop.offsetWidth || 268;
+    const popH = pop.offsetHeight || 270;
+    const top = (window.innerHeight - rect.bottom < popH + 14)
+      ? Math.max(8, rect.top - popH - 6)
+      : rect.bottom + 6;
+    const left = Math.min(window.innerWidth - popW - 10, Math.max(8, rect.right - popW));
+    pop.style.top = `${top}px`;
+    pop.style.left = `${left}px`;
+    nameInp.focus();
+  }
+
+  (function initSwatchEditorPopoverEvents() {
+    const pop = document.getElementById('swatchEditorPopover');
+    if (!pop) return;
+    const nameInp = document.getElementById('swEditNameInput');
+    const codeInp = document.getElementById('swEditCodeInput');
+    const hexCol = document.getElementById('swEditHexColor');
+    const hexTxt = document.getElementById('swEditHexText');
+
+    nameInp.addEventListener('input', updateSwatchPopoverPreview);
+    codeInp.addEventListener('input', updateSwatchPopoverPreview);
+    hexCol.addEventListener('input', () => {
+      hexTxt.value = hexCol.value.toUpperCase();
+      updateSwatchPopoverPreview();
+    });
+    hexTxt.addEventListener('input', () => {
+      if (/^#[0-9a-fA-F]{6}$/.test(hexTxt.value.trim())) {
+        hexCol.value = hexTxt.value.trim().toLowerCase();
+        updateSwatchPopoverPreview();
+      }
+    });
+
+    document.getElementById('swEditResampleBtn').addEventListener('click', async () => {
+      const sh = getActiveSheet();
+      const item = sh?.items?.[activeSwatchEditIdx];
+      if (!item?.picture) {
+        showToast('Paste or upload a 2nd Logo image on this row first to sample its hex color.', 'warning');
+        return;
+      }
+      const detected = await extractDominantLogoHexFromDataUrl(item.picture);
+      if (detected) {
+        hexCol.value = detected;
+        hexTxt.value = detected.toUpperCase();
+        updateSwatchPopoverPreview();
+        showToast(`Sampled ${detected.toUpperCase()} from row's Logo image`, 'info');
+      }
+    });
+
+    document.getElementById('swEditUploadImgBtn').addEventListener('click', () => {
+      const targetIdx = activeSwatchEditIdx;
+      closeSwatchEditorPopover();
+      if (targetIdx !== null) triggerPictureFileUpload(targetIdx, 'pictureColor');
+    });
+
+    document.getElementById('swEditCancelBtn').addEventListener('click', closeSwatchEditorPopover);
+
+    document.getElementById('swEditApplyBtn').addEventListener('click', () => {
+      const sh = getActiveSheet();
+      const item = sh?.items?.[activeSwatchEditIdx];
+      if (!item) {
+        closeSwatchEditorPopover();
+        return;
+      }
+      const name = nameInp.value.trim().toUpperCase() || 'LOGO COLOR';
+      const code = codeInp.value.trim().toUpperCase();
+      const hex = normalizeHexColor(hexTxt.value, hexCol.value);
+      item.swatchMeta = { name, code, hex, autoGenerated: true };
+      item.logoColorInput = code ? `${name}/${code}` : name;
+      item.pictureColor = generateColorSwatchBannerDataUrl({ name, code, hex });
+      const savedRow = activeSwatchEditIdx + 1;
+      closeSwatchEditorPopover();
+      renderLiveExcelPaper();
+      showToast(`Updated Color Swatch on Row #${savedRow} (${name} · ${hex.toUpperCase()})`, 'success');
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!pop.classList.contains('hidden') && !pop.contains(e.target) && !e.target.closest('[data-edit-swatch]')) {
+        closeSwatchEditorPopover();
+      }
+    });
+  })();
+
   function addFullGenderPackToActiveSheet(silent = false) {
     const sh = getActiveSheet();
     const rule = getActiveSheetRule();
@@ -2241,19 +2825,10 @@
     });
 
     applyPackPictureGrouping(newPack, mode);
-    // Generate sketch for lead picture owners in the pack
-    newPack.forEach(it => {
-      if (!it.mergePicWithAbove) {
-        it.picture = generateSocklinerSketchDataUrl({
-          process: it.process,
-          coverRemark: it.coverRemark,
-          model: sh.header.model || rule.name,
-          gender: it.gender
-        });
-      }
-    });
+    populateGeneratedItemsArtwork(newPack, logoColor, rule, sh);
 
     sh.items.push(...newPack);
+    setStagedBatchLogo(null);
     renderAll();
     if (!silent) {
       showToast(`Added ${newPack.length}-row Gender Pack (${newPack.map(p => `${p.gender}:${p.size}`).join(', ')})`, 'success');
@@ -2267,17 +2842,22 @@
     const rule = getActiveSheetRule();
     if (!sh || !rule) return;
     const g0 = rule.genderRules?.[0];
+    const logoColor = document.getElementById('batchLogoColorInput').value.trim() || 'BLACK/145-17-00';
     const item = createItemFromRule(rule, {
       art: '',
       gender: g0?.gender || 'G',
       stage: sh.header.stage,
-      logoColor: document.getElementById('batchLogoColorInput').value.trim() || 'BLACK/145-17-00',
+      logoColor,
       process: document.getElementById('batchProcessSelect').value || g0?.process || rule.defaultProcess,
       autoSketch: false
     });
+    if (stagedBatchArtwork.logoDataUrl || document.getElementById('batchLogoColorInput').value.trim()) {
+      populateGeneratedItemsArtwork([item], logoColor, rule, sh);
+      setStagedBatchLogo(null);
+    }
     sh.items.push(item);
     renderAll();
-    showToast('Added blank SPP Sockliner row with Model Rule defaults', 'info');
+    showToast('Added SPP Sockliner row with Model Rule defaults', 'info');
   });
 
   document.getElementById('generateBatchRowsBtn').addEventListener('click', () => {
@@ -2314,21 +2894,13 @@
     }));
 
     applyPackPictureGrouping(generated, mode);
-    generated.forEach(it => {
-      if (!it.mergePicWithAbove) {
-        it.picture = generateSocklinerSketchDataUrl({
-          process: it.process,
-          coverRemark: it.coverRemark,
-          model: sh.header.model || rule.name,
-          gender: it.gender
-        });
-      }
-    });
+    populateGeneratedItemsArtwork(generated, logoColor, rule, sh);
 
     sh.items.push(...generated);
     document.getElementById('batchArtInput').value = '';
+    setStagedBatchLogo(null);
     renderAll();
-    showToast(`Generated ${generated.length} formatted SPP row(s) using "${rule.name}" rules!`, 'success');
+    showToast(`Generated ${generated.length} formatted SPP row(s) with Color Swatch!`, 'success');
   });
 
   document.getElementById('batchArtInput').addEventListener('keydown', (e) => {
