@@ -200,6 +200,49 @@
     return { ext, mime: `image/${ext}`, bytes };
   }
 
+  // Read pixel width/height from PNG / JPEG / GIF / WebP bytes (null if unknown)
+  function readImagePixelSize(bytes) {
+    if (!bytes || bytes.length < 30) return null;
+    const u16be = (i) => (bytes[i] << 8) | bytes[i + 1];
+    const u16le = (i) => bytes[i] | (bytes[i + 1] << 8);
+    const u32be = (i) => ((bytes[i] << 24) >>> 0) + (bytes[i + 1] << 16) + (bytes[i + 2] << 8) + bytes[i + 3];
+    const ok = (w, h) => (w > 0 && h > 0 ? { w, h } : null);
+    // PNG
+    if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
+      return ok(u32be(16), u32be(20));
+    }
+    // GIF
+    if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) {
+      return ok(u16le(6), u16le(8));
+    }
+    // JPEG: walk markers until a Start-Of-Frame
+    if (bytes[0] === 0xff && bytes[1] === 0xd8) {
+      let i = 2;
+      while (i + 9 < bytes.length) {
+        if (bytes[i] !== 0xff) { i++; continue; }
+        const marker = bytes[i + 1];
+        if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7) || marker === 0xff) { i += marker === 0xff ? 1 : 2; continue; }
+        const len = u16be(i + 2);
+        if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+          return ok(u16be(i + 7), u16be(i + 5));
+        }
+        i += 2 + len;
+      }
+      return null;
+    }
+    // WebP
+    if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[8] === 0x57 && bytes[9] === 0x45) {
+      const fourcc = String.fromCharCode(bytes[12], bytes[13], bytes[14], bytes[15]);
+      if (fourcc === 'VP8X') return ok(1 + (bytes[24] | (bytes[25] << 8) | (bytes[26] << 16)), 1 + (bytes[27] | (bytes[28] << 8) | (bytes[29] << 16)));
+      if (fourcc === 'VP8L') {
+        const b0 = bytes[21], b1 = bytes[22], b2 = bytes[23], b3 = bytes[24];
+        return ok(1 + (((b1 & 0x3f) << 8) | b0), 1 + (((b3 & 0x0f) << 10) | (b2 << 2) | ((b1 & 0xc0) >> 6)));
+      }
+      if (fourcc === 'VP8 ') return ok(u16le(26) & 0x3fff, u16le(28) & 0x3fff);
+    }
+    return null;
+  }
+
   // --------------------------------------------------------------------------
   // 3. EXACT PWI SPP STYLESHEET (xl/styles.xml)
   // --------------------------------------------------------------------------
@@ -293,6 +336,7 @@
     <xf numFmtId="0" fontId="16" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
     <xf numFmtId="0" fontId="10" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"/>
   </cellXfs>
+  <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`.replace('<fonts count="14">', '<fonts count="17">');
   }
 
@@ -578,16 +622,47 @@
       const colorDataUrl = leadItem?.pictureColor;
       const logoDataUrl = leadItem?.picture;
 
-      const addColRAnchor = (dataUrl, fromRow0, fromRowOff, toRow0, toRowOff, nameLabel) => {
+      // Box geometry in EMU (1pt = 12700 EMU). Each item = rows of 60 / 24.75 / 60 pt.
+      const ROW_EMU = [762000, 314325, 762000];
+      const BOX_LEFT = 95250;
+      const BOX_WIDTH = 3480000 - 95250;
+      const spanItems = span.endIdx - span.startIdx + 1;
+      const spanHeight = spanItems * (ROW_EMU[0] + ROW_EMU[1] + ROW_EMU[2]);
+      // Convert a vertical EMU offset (from top of rStart) into { row0, off } so offsets never exceed a row
+      const locate = (offEmu) => {
+        let row0 = rStart - 1;
+        let rem = Math.max(0, Math.round(offEmu));
+        for (let k = 0; k < spanItems * 3; k++) {
+          const hRow = ROW_EMU[k % 3];
+          if (rem < hRow || k === spanItems * 3 - 1) return { row0, off: Math.min(rem, hRow) };
+          rem -= hRow;
+          row0++;
+        }
+        return { row0, off: rem };
+      };
+
+      // Place the image inside the box (top, height) keeping its aspect ratio, centered horizontally
+      const addColRAnchor = (dataUrl, boxTop, boxHeight, nameLabel, vAlign = 'center') => {
         if (!dataUrl) return;
         const mediaIdx = mediaPool.registerImage(dataUrl);
         if (mediaIdx === null) return;
+        const px = readImagePixelSize(mediaPool.files[mediaIdx].bytes);
+        let w = BOX_WIDTH, hgt = boxHeight;
+        if (px) {
+          const scale = Math.min(BOX_WIDTH / px.w, boxHeight / px.h);
+          w = Math.round(px.w * scale);
+          hgt = Math.round(px.h * scale);
+        }
+        const left = BOX_LEFT + Math.round((BOX_WIDTH - w) / 2);
+        const top = boxTop + (vAlign === 'top' ? 0 : Math.round((boxHeight - hgt) / 2));
+        const from = locate(top);
+        const to = locate(top + hgt);
         const rId = `rId${drawingRels.length + 1}`;
         drawingRels.push({ rId, target: `../media/${mediaPool.files[mediaIdx].name}` });
         drawingAnchorsXml.push(`
   <xdr:twoCellAnchor editAs="oneCell">
-    <xdr:from><xdr:col>17</xdr:col><xdr:colOff>95250</xdr:colOff><xdr:row>${fromRow0}</xdr:row><xdr:rowOff>${fromRowOff}</xdr:rowOff></xdr:from>
-    <xdr:to><xdr:col>17</xdr:col><xdr:colOff>3480000</xdr:colOff><xdr:row>${toRow0}</xdr:row><xdr:rowOff>${toRowOff}</xdr:rowOff></xdr:to>
+    <xdr:from><xdr:col>17</xdr:col><xdr:colOff>${left}</xdr:colOff><xdr:row>${from.row0}</xdr:row><xdr:rowOff>${from.off}</xdr:rowOff></xdr:from>
+    <xdr:to><xdr:col>17</xdr:col><xdr:colOff>${left + w}</xdr:colOff><xdr:row>${to.row0}</xdr:row><xdr:rowOff>${to.off}</xdr:rowOff></xdr:to>
     <xdr:pic>
       <xdr:nvPicPr>
         <xdr:cNvPr id="${10 + sIdx * 2 + (nameLabel === 'Logo' ? 1 : 0)}" name="Sockliner ${nameLabel} ${sIdx + 1}"/>
@@ -605,14 +680,15 @@
   </xdr:twoCellAnchor>`);
       };
 
+      const PAD_BOTTOM = 76200;
       if (colorDataUrl && logoDataUrl) {
-        // 1st Picture (Color Swatch) in top ~45pt of rStart, 2nd Picture (Logo) below it through rEnd
-        addColRAnchor(colorDataUrl, rStart - 1, 50000, rStart - 1, 560000, 'Color');
-        addColRAnchor(logoDataUrl, rStart - 1, 590000, rEnd - 1, 685800, 'Logo');
+        // 1st Picture (Color Swatch) in the top band of rStart, 2nd Picture (Logo) fills the rest of the span
+        addColRAnchor(colorDataUrl, 50000, 510000, 'Color', 'top');
+        addColRAnchor(logoDataUrl, 590000, spanHeight - PAD_BOTTOM - 590000, 'Logo');
       } else if (colorDataUrl) {
-        addColRAnchor(colorDataUrl, rStart - 1, 50000, rStart - 1, 560000, 'Color');
+        addColRAnchor(colorDataUrl, 50000, 510000, 'Color', 'top');
       } else if (logoDataUrl) {
-        addColRAnchor(logoDataUrl, rStart - 1, 95250, rEnd - 1, 685800, 'Logo');
+        addColRAnchor(logoDataUrl, 95250, spanHeight - PAD_BOTTOM - 95250, 'Logo');
       }
     });
 
@@ -670,9 +746,16 @@
       : '';
 
     // Manual horizontal page breaks every 6 items (18 rows: row 29, 47, 65...) matching template
+    // Use the app's pack-aware page starts (same as Print A4) when provided, else every 6 items
     const breakRows = [];
-    for (let i = 6; i < items.length; i += 6) {
-      breakRows.push(11 + i * 3);
+    if (Array.isArray(sheet.pageBreakItemIdx)) {
+      sheet.pageBreakItemIdx
+        .filter(i => Number.isInteger(i) && i > 0 && i < items.length)
+        .forEach(i => breakRows.push(11 + i * 3));
+    } else {
+      for (let i = 6; i < items.length; i += 6) {
+        breakRows.push(11 + i * 3);
+      }
     }
     const rowBreaksXml = breakRows.length
       ? `<rowBreaks count="${breakRows.length}" manualBreakCount="${breakRows.length}">${breakRows.map(br => `<brk id="${br}" max="18" man="1"/>`).join('')}</rowBreaks>`
@@ -689,6 +772,7 @@
   ${mergesXml}
   <pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>
   <pageSetup paperSize="9" scale="45" fitToWidth="1" fitToHeight="0" orientation="landscape" horizontalDpi="300" verticalDpi="300"/>
+  <headerFooter><oddFooter>&amp;L&amp;8&amp;A&amp;R&amp;8Page &amp;P of &amp;N</oddFooter></headerFooter>
   ${rowBreaksXml}
   <drawing r:id="rId1"/>
 </worksheet>`;
@@ -1054,11 +1138,16 @@
               for (const drel of Array.from(drwRelsDoc.getElementsByTagNameNS('*', 'Relationship'))) {
                 imgMap.set(drel.getAttribute('Id'), 'xl/' + (drel.getAttribute('Target') || '').replace(/^\.\.\//, ''));
               }
-              for (const anchor of Array.from(drwDoc.getElementsByTagNameNS('*', 'twoCellAnchor'))) {
+              const anchors = [
+                ...Array.from(drwDoc.getElementsByTagNameNS('*', 'twoCellAnchor')),
+                ...Array.from(drwDoc.getElementsByTagNameNS('*', 'oneCellAnchor'))
+              ];
+              for (const anchor of anchors) {
                 const fromEl = anchor.getElementsByTagNameNS('*', 'from')[0];
                 if (!fromEl) continue;
                 const colIdx = Number(fromEl.getElementsByTagNameNS('*', 'col')[0]?.textContent ?? -1);
                 const rowIdx0 = Number(fromEl.getElementsByTagNameNS('*', 'row')[0]?.textContent ?? -1);
+                const rowOff = Number(fromEl.getElementsByTagNameNS('*', 'rowOff')[0]?.textContent ?? 0);
                 if (colIdx === 17 && rowIdx0 >= 11) {
                   const blip = anchor.getElementsByTagNameNS('*', 'blip')[0];
                   const embedId = blip?.getAttribute('r:embed') || blip?.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed');
@@ -1067,9 +1156,11 @@
                   if (imgBytes && /\.(png|jpe?g|gif|webp)$/i.test(mediaPath)) {
                     const ext = mediaPath.split('.').pop().toLowerCase();
                     const snapItemRow = 12 + Math.floor((rowIdx0 + 1 - 12) / 3) * 3;
-                    if (!picByStartRow.has(snapItemRow)) {
-                      picByStartRow.set(snapItemRow, bytesToBase64DataUrl(imgBytes, ext));
-                    }
+                    if (!picByStartRow.has(snapItemRow)) picByStartRow.set(snapItemRow, []);
+                    picByStartRow.get(snapItemRow).push({
+                      pos: rowIdx0 * 1e7 + rowOff,
+                      dataUrl: bytesToBase64DataUrl(imgBytes, ext)
+                    });
                   }
                 }
               }
@@ -1127,7 +1218,12 @@
           coverRemark,
           insertRemark: String(cell(r + 2, 'P') || '').trim(),
           mergePicWithAbove: rMergeContinuationRows.has(r),
-          picture: picByStartRow.get(r) || null
+          // Two pictures in one cell = 1st Color Swatch (top) + 2nd Logo / Sockliner (below)
+          ...(() => {
+            const pics = (picByStartRow.get(r) || []).sort((a, b) => a.pos - b.pos);
+            if (pics.length >= 2) return { pictureColor: pics[0].dataUrl, picture: pics[1].dataUrl };
+            return { picture: pics[0]?.dataUrl || null };
+          })()
         });
       }
 

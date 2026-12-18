@@ -4901,7 +4901,10 @@
     const origHtml = btn.innerHTML;
     btn.disabled = true;
     try {
-      const blob = await window.exportSppWorkbookToXlsx(appState.sheets);
+      const blob = await window.exportSppWorkbookToXlsx(appState.sheets.map(sh => ({
+        ...sh,
+        pageBreakItemIdx: computePageRanges(sh.items || []).slice(1).map(r => r[0])
+      })));
       let fileName = (document.getElementById('exportFileNameInput').value || 'SPP_SOCKLINER.xlsx')
         .replace(/[\\/:*?"<>|\x00-\x1f]/g, '_')
         .trim() || 'SPP_SOCKLINER.xlsx';
@@ -4927,8 +4930,8 @@
   // ---- Print settings & pack-aware pagination ----
   const PRINT_CFG_KEY = 'pwi_spp_print_cfg_v1';
   const printCfg = (() => {
-    try { return Object.assign({ rows: 6, density: 'normal' }, JSON.parse(localStorage.getItem(PRINT_CFG_KEY) || '{}')); }
-    catch (e) { return { rows: 6, density: 'normal' }; }
+    try { return Object.assign({ rows: 6, density: 'normal', scope: 'active' }, JSON.parse(localStorage.getItem(PRINT_CFG_KEY) || '{}')); }
+    catch (e) { return { rows: 6, density: 'normal', scope: 'active' }; }
   })();
   // Tuned row heights (pt) so 6 rows at Normal fit within 1 A4 Landscape sheet even with Chrome Headers & Footers ON
   const PRINT_DENSITY = { normal: [24, 9, 24], compact: [19, 7, 19], tight: [15, 6, 15] };
@@ -4981,17 +4984,27 @@
   }
 
   // Direct A4 Landscape Print (pack-aware pagination + auto-fit to 1 exact A4 sheet per page)
-  function buildPrintPagesForActiveSheet() {
-    const container = document.getElementById('print-exact-container');
-    const sh = getActiveSheet();
-    container.innerHTML = '';
-    if (!sh || !sh.items.length) return;
+  // Sheets that the Print button covers, per the "Print" scope selector
+  function getSheetsToPrint() {
+    const list = printCfg.scope === 'all' ? appState.sheets : [getActiveSheet()];
+    return list.filter(sh => sh && sh.items && sh.items.length);
+  }
 
+  function buildPrintPages(sheetList) {
+    const container = document.getElementById('print-exact-container');
+    container.innerHTML = '';
+    (sheetList || []).filter(sh => sh && sh.items && sh.items.length).forEach(appendPrintPagesForSheet);
+    autoFitPrintPages(container);
+  }
+
+  function appendPrintPagesForSheet(sh) {
+    const container = document.getElementById('print-exact-container');
     const h = sh.header;
     const items = sh.items;
 
     const dens = PRINT_DENSITY[printCfg.density] || PRINT_DENSITY.normal;
-    for (const [start, endIdx] of computePageRanges(items)) {
+    const pageRanges = computePageRanges(items);
+    for (const [pageNo, [start, endIdx]] of pageRanges.entries()) {
       const pageItems = items.slice(start, endIdx);
       // Re-compute picture spans clipped to this page
       const localItems = pageItems.map((it, idx) => ({
@@ -5121,10 +5134,17 @@
             </thead>
             ${tbodiesHtml}
           </table>
+          <div class="print-page-footer">
+            <span>${escHtml([...new Set([sh.name, h.model].filter(Boolean))].join(' · '))} · ${escHtml(h.stage)} ${escHtml(h.season)}</span>
+            <span>Page ${pageNo + 1} of ${pageRanges.length}</span>
+          </div>
         </div>
       `;
       container.appendChild(pageEl);
     }
+  }
+
+  function autoFitPrintPages(container) {
 
     // Measure each logical page at A4 Landscape printable width (283mm ≈ 1070px) and auto-fit height
     // so that even 6–12 rows or long multi-line Remarks NEVER spill onto an unheaded overflow page,
@@ -5162,14 +5182,26 @@
   rowsSel.addEventListener('change', savePrintCfg);
   densSel.addEventListener('change', savePrintCfg);
 
+  // Ctrl+P / browser menu printing uses the same pages as the Print A4 button
+  window.addEventListener('beforeprint', () => buildPrintPages(getSheetsToPrint()));
+
+  const scopeSel = document.getElementById('printScopeSel');
+  if (scopeSel) {
+    scopeSel.value = printCfg.scope === 'all' ? 'all' : 'active';
+    scopeSel.addEventListener('change', () => {
+      printCfg.scope = scopeSel.value;
+      try { localStorage.setItem(PRINT_CFG_KEY, JSON.stringify(printCfg)); } catch (e) {}
+    });
+  }
+
   document.getElementById('printLandscapeBtn').addEventListener('click', () => {
-    const sh = getActiveSheet();
-    if (!sh || !sh.items.length) {
-      showToast('Add at least 1 sockliner row before printing.', 'warning');
+    const sheetsToPrint = getSheetsToPrint();
+    if (!sheetsToPrint.length) {
+      showToast(printCfg.scope === 'all' ? 'Add at least 1 sockliner row before printing.' : `"${getActiveSheet()?.name}" has no rows to print.`, 'warning');
       return;
     }
-    if (!confirmProceedDespiteIssues(collectWorkbookIssues([sh]), 'Print')) return;
-    buildPrintPagesForActiveSheet();
+    if (!confirmProceedDespiteIssues(collectWorkbookIssues(sheetsToPrint), 'Print')) return;
+    buildPrintPages(sheetsToPrint);
     window.print();
   });
 

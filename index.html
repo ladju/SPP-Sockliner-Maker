@@ -69,12 +69,14 @@
           <span>Offline App (.html)</span>
         </button>
 
+        <label class="print-cfg" title="Print only the open sheet tab, or every sheet tab in the workbook"><span>Print</span>
+          <select id="printScopeSel"><option value="active">This sheet</option><option value="all">All sheets</option></select></label>
         <label class="print-cfg" title="Max rows per printed page. Merged-picture packs are never split across pages."><span>Rows/page</span>
           <select id="printRowsSel"><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option></select></label>
         <label class="print-cfg" title="Print row height"><span>Density</span>
           <select id="printDensitySel"><option value="normal">Normal</option><option value="compact">Compact</option><option value="tight">Tight</option></select></label>
 
-        <button type="button" id="printLandscapeBtn" class="btn btn-primary-blue" title="Print A4 Landscape SPP Sheet (6 items per page)">
+        <button type="button" id="printLandscapeBtn" class="btn btn-primary-blue" title="Print A4 Landscape SPP sheet(s) — choose This sheet / All sheets on the left">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
           <span>Print A4</span>
         </button>

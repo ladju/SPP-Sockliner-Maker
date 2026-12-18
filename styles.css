@@ -1942,3 +1942,13 @@ button, input, select, textarea {
 @media print {
   .row-issue-badge, .sheet-issues-banner { display: none !important; }
 }
+
+/* Printed page footer: sheet name + page x of y */
+.print-page-footer {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 3px;
+  font-family: Arial, sans-serif;
+  font-size: 7pt;
+  color: #334155;
+}
