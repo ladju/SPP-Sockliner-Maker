@@ -10081,6 +10081,7 @@ window.PWI_CLOUD_CONFIG = {
       ? 'This computer is not connected to the internet.'
       : 'The team database could not be reached (no internet, or the network blocks Google services).';
     if (/does not exist|NOT_FOUND/i.test(all) || err.status === 404) return 'The Firestore database has not been created yet (Firebase console > Build > Firestore Database > Create database).';
+    if (/ACCESS_DENIED|denied on the service/i.test(all)) return 'Firebase doesn\'t know a database for this project. Check that projectId in cloud-config.js is the exact Project ID (Project settings > General; it can end in extra letters/numbers) and that the Firestore database has been created.';
     if (/insufficient permissions/i.test(all)) return 'The database rules are not set yet (Firestore Database > Rules: paste firestore.rules and click Publish).';
     if (/SERVICE_DISABLED|has not been used|is disabled/i.test(all)) return 'The Cloud Firestore API is turned off for this project (create the Firestore database in the Firebase console, then wait a few minutes).';
     if (/API_KEY_INVALID|API key not valid/i.test(all)) return 'The apiKey in cloud-config.js is not valid.';
