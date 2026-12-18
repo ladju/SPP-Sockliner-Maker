@@ -752,21 +752,12 @@
       ctx.fillStyle = lum > 0.76 ? '#0f172a' : '#ffffff';
       ctx.textBaseline = 'alphabetic';
 
-      const label = String(c.label || '').trim().toUpperCase();
-      let labelW = 0;
-      if (label) {
-        ctx.font = '700 17px Arial, Helvetica, sans-serif';
-        ctx.textAlign = 'right';
-        ctx.fillText(label, W - 12, y0 + 27);
-        labelW = ctx.measureText(label).width + 14;
-        ctx.textAlign = 'left';
-      }
       ctx.textAlign = 'left';
 
       const name = String(c.name || 'LOGO COLOR').trim().toUpperCase();
       let nameFont = 27;
       ctx.font = `800 ${nameFont}px Arial, Helvetica, sans-serif`;
-      while (nameFont > 15 && ctx.measureText(name).width > W - 24 - labelW) {
+      while (nameFont > 15 && ctx.measureText(name).width > W - 24) {
         nameFont -= 2;
         ctx.font = `800 ${nameFont}px Arial, Helvetica, sans-serif`;
       }
@@ -2915,7 +2906,7 @@
       item.pictureColor = generateColorSwatchBannerDataUrl({ name, code, hex });
       fillTbdColorway(item);
       renderLiveExcelPaper();
-      showToast(`${actionVerb} Logo & matched "${name}" (${code || hex.toUpperCase()}) on Row #${idx + 1}!`, 'success');
+      showToast(`${actionVerb} Logo & matched "${name}"${code ? ` (${code})` : ''} on Row #${idx + 1}!`, 'success');
       return;
     }
 
@@ -3366,7 +3357,7 @@
 
     refreshBatchArtworkPreviewUI();
     const spec = getActiveStagedSwatchSpec('RASPBERRY/147-64-24');
-    showToast(`Logo staged — matched "${spec.name}" (${spec.code || spec.hex.toUpperCase()})`, 'success');
+    showToast(`Logo staged — matched "${spec.name}"${spec.code ? ` (${spec.code})` : ''}`, 'success');
   }
 
   (function initBatchArtworkStagingEvents() {
@@ -3492,20 +3483,23 @@
   function readSwatchEditorFields() {
     const c = swEditColors[swEditSel];
     if (!c) return;
-    c.label = document.getElementById('swEditLabelInput').value.trim().toUpperCase().replace(/:+$/, '');
-    c.name = document.getElementById('swEditNameInput').value.trim().toUpperCase() || 'LOGO COLOR';
-    c.code = document.getElementById('swEditCodeInput').value.trim().toUpperCase();
-    c.hex = normalizeHexColor(document.getElementById('swEditHexText').value, document.getElementById('swEditHexColor').value);
+    // Part names typed in the colorway box are kept (for the remark) but not edited here.
+    // The fill color follows the Coloro name / code, so nobody has to deal with hex codes.
+    const name = document.getElementById('swEditNameInput').value.trim().toUpperCase() || 'LOGO COLOR';
+    const code = document.getElementById('swEditCodeInput').value.trim().toUpperCase();
+    if (name !== c.name || code !== (c.code || '')) {
+      const hit = (window.lookupColoroByCode && code ? window.lookupColoroByCode(code) : null)
+        || (window.lookupColoroByName ? window.lookupColoroByName(name) : null);
+      c.hex = hit?.hex || parseLogoColorwayText(code ? `${name}/${code}` : name).fallbackHex;
+    }
+    c.name = name;
+    c.code = code;
   }
 
   function loadSwatchEditorFields() {
     const c = swEditColors[swEditSel] || { label: '', name: '', code: '', hex: '#334155' };
-    const hex = normalizeHexColor(c.hex, '#334155');
-    document.getElementById('swEditLabelInput').value = c.label || '';
     document.getElementById('swEditNameInput').value = c.name || '';
     document.getElementById('swEditCodeInput').value = c.code || '';
-    document.getElementById('swEditHexColor').value = hex;
-    document.getElementById('swEditHexText').value = hex.toUpperCase();
   }
 
   function renderSwatchEditorColorList() {
@@ -3513,9 +3507,9 @@
     if (!listEl) return;
     const multi = swEditColors.length > 1;
     listEl.innerHTML = multi ? swEditColors.map((c, i) => `
-      <button type="button" class="sw-color-chip${i === swEditSel ? ' is-active' : ''}" data-sw-color-idx="${i}" role="tab" aria-selected="${i === swEditSel}" title="${escHtml(colorwayEntryText(c))}">
+      <button type="button" class="sw-color-chip${i === swEditSel ? ' is-active' : ''}" data-sw-color-idx="${i}" role="tab" aria-selected="${i === swEditSel}" title="${escHtml(c.code ? `${c.name}/${c.code}` : c.name)}">
         <span class="sw-dot" style="background:${escHtml(normalizeHexColor(c.hex, '#334155'))}"></span>
-        <span class="sw-chip-text">${i + 1}. ${escHtml(c.label || c.name || 'COLOR')}</span>
+        <span class="sw-chip-text">${i + 1}. ${escHtml(c.name || 'COLOR')}</span>
       </button>`).join('') : '<span class="field-hint-inline" style="font-size:10.5px;">One color. Add more for a multi-color sockliner.</span>';
     document.getElementById('swEditRemoveColorBtn')?.classList.toggle('hidden', !multi);
     const addBtn = document.getElementById('swEditAddColorBtn');
@@ -3531,7 +3525,7 @@
       const c = swEditColors[Number(chip.dataset.swColorIdx)];
       if (!c) return;
       chip.querySelector('.sw-dot').style.background = normalizeHexColor(c.hex, '#334155');
-      chip.querySelector('.sw-chip-text').textContent = `${Number(chip.dataset.swColorIdx) + 1}. ${c.label || c.name || 'COLOR'}`;
+      chip.querySelector('.sw-chip-text').textContent = `${Number(chip.dataset.swColorIdx) + 1}. ${c.name || 'COLOR'}`;
     });
   }
 
@@ -3588,11 +3582,6 @@
     if (!pop) return;
     const nameInp = document.getElementById('swEditNameInput');
     const codeInp = document.getElementById('swEditCodeInput');
-    const hexCol = document.getElementById('swEditHexColor');
-    const hexTxt = document.getElementById('swEditHexText');
-
-    const labelInp = document.getElementById('swEditLabelInput');
-    labelInp.addEventListener('input', updateSwatchPopoverPreview);
 
     document.getElementById('swEditColorList').addEventListener('click', (e) => {
       const chip = e.target.closest('[data-sw-color-idx]');
@@ -3627,49 +3616,14 @@
 
     nameInp.addEventListener('input', () => {
       const hit = window.lookupColoroByName ? window.lookupColoroByName(nameInp.value) : null;
-      if (hit) {
-        codeInp.value = hit.code;
-        hexCol.value = hit.hex;
-        hexTxt.value = hit.hex.toUpperCase();
-      }
+      if (hit) codeInp.value = hit.code;
       updateSwatchPopoverPreview();
     });
     codeInp.addEventListener('input', () => {
       const hit = window.lookupColoroByCode ? window.lookupColoroByCode(codeInp.value) : null;
-      if (hit) {
-        nameInp.value = hit.name;
-        hexCol.value = hit.hex;
-        hexTxt.value = hit.hex.toUpperCase();
-      }
+      if (hit) nameInp.value = hit.name;
       updateSwatchPopoverPreview();
     });
-    hexCol.addEventListener('input', () => {
-      hexTxt.value = hexCol.value.toUpperCase();
-      updateSwatchPopoverPreview();
-    });
-    hexTxt.addEventListener('input', () => {
-      if (/^#[0-9a-fA-F]{6}$/.test(hexTxt.value.trim())) {
-        hexCol.value = hexTxt.value.trim().toLowerCase();
-        updateSwatchPopoverPreview();
-      }
-    });
-
-    document.getElementById('swEditResampleBtn').addEventListener('click', async () => {
-      const sh = getActiveSheet();
-      const item = sh?.items?.[activeSwatchEditIdx];
-      if (!item?.picture) {
-        showToast('Paste or upload a 2nd Logo image on this row first to sample its hex color.', 'warning');
-        return;
-      }
-      const detected = await extractDominantLogoHexFromDataUrl(item.picture);
-      if (detected) {
-        hexCol.value = detected;
-        hexTxt.value = detected.toUpperCase();
-        updateSwatchPopoverPreview();
-        showToast(`Sampled ${detected.toUpperCase()} from row's Logo image`, 'info');
-      }
-    });
-
     document.getElementById('swEditUploadImgBtn').addEventListener('click', () => {
       const targetIdx = activeSwatchEditIdx;
       closeSwatchEditorPopover();
@@ -3697,7 +3651,7 @@
       renderLiveExcelPaper();
       showToast(colors.length > 1
         ? `Updated ${colors.length}-color swatch on Row #${savedRow}`
-        : `Updated Color Swatch on Row #${savedRow} (${name} · ${hex.toUpperCase()})`, 'success');
+        : `Updated Color Swatch on Row #${savedRow} (${name}${code ? ' · ' + code : ''})`, 'success');
     });
 
     document.addEventListener('click', (e) => {
