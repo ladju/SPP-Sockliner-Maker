@@ -1527,7 +1527,7 @@
     }).join('');
     const activeClass = hList.length ? 'btn-subtle' : 'btn-light';
     return `
-      <div class="hl-cell-bar">
+      <div class="hl-cell-bar${hList.length ? '' : ' is-empty'}">
         ${chips}
         <button type="button" class="btn ${activeClass} btn-xs" data-hl-open="${idx}" data-hl-field="${escHtml(fieldName)}" title="Highlight a specific word or phrase in this cell">✦ Highlight</button>
       </div>
@@ -1553,27 +1553,27 @@
       }
     });
 
-    // Colgroup matching exact proportions of A..R (1400px total)
+    // Colgroup matching exact proportions of A..R (as % of the 1400px template, so the sheet scales to fit)
     const colgroupHtml = `
       <colgroup>
-        <col style="width:36px;" />  <!-- A: NO -->
-        <col style="width:48px;" />  <!-- B: DESC 1 -->
-        <col style="width:14px;" />  <!-- C: DESC 2 -->
-        <col style="width:132px;" /> <!-- D: DESC 3 -->
-        <col style="width:98px;" />  <!-- E: ART# -->
-        <col style="width:124px;" /> <!-- F: COLOR -->
-        <col style="width:64px;" />  <!-- G: THICKNESS -->
-        <col style="width:48px;" />  <!-- H: GENDER -->
-        <col style="width:14px;" />  <!-- I: SIZE 1 -->
-        <col style="width:58px;" />  <!-- J: SIZE 2 -->
-        <col style="width:48px;" />  <!-- K: QTY -->
-        <col style="width:44px;" />  <!-- L: UNIT -->
-        <col style="width:96px;" />  <!-- M: SUPPLIER -->
-        <col style="width:82px;" />  <!-- N: Component -->
-        <col style="width:66px;" />  <!-- O: STAGE -->
-        <col style="width:78px;" />  <!-- P: Remark 1 -->
-        <col style="width:144px;" /> <!-- Q: Remark 2 -->
-        <col style="width:210px;" /> <!-- R: Picture -->
+        <col style="width:2.571%;" />  <!-- A: NO -->
+        <col style="width:3.429%;" />  <!-- B: DESC 1 -->
+        <col style="width:1.000%;" />  <!-- C: DESC 2 -->
+        <col style="width:9.429%;" /> <!-- D: DESC 3 -->
+        <col style="width:7.000%;" />  <!-- E: ART# -->
+        <col style="width:8.857%;" /> <!-- F: COLOR -->
+        <col style="width:4.571%;" />  <!-- G: THICKNESS -->
+        <col style="width:3.429%;" />  <!-- H: GENDER -->
+        <col style="width:1.000%;" />  <!-- I: SIZE 1 -->
+        <col style="width:4.143%;" />  <!-- J: SIZE 2 -->
+        <col style="width:3.429%;" />  <!-- K: QTY -->
+        <col style="width:3.143%;" />  <!-- L: UNIT -->
+        <col style="width:6.857%;" />  <!-- M: SUPPLIER -->
+        <col style="width:5.857%;" />  <!-- N: Component -->
+        <col style="width:4.714%;" />  <!-- O: STAGE -->
+        <col style="width:5.571%;" />  <!-- P: Remark 1 -->
+        <col style="width:10.286%;" /> <!-- Q: Remark 2 -->
+        <col style="width:15.000%;" /> <!-- R: Picture -->
       </colgroup>
     `;
 
@@ -1772,7 +1772,7 @@
               </td>
               <td>
                 <div class="sup-cell-wrap">
-                  <input type="text" id="covSup_${idx}" class="cell-edit cell-center" style="font-size:11.5px;" value="${escHtml(item.coverSupplier)}" data-field="coverSupplier" data-idx="${idx}" />
+                  <textarea id="covSup_${idx}" class="cell-edit cell-center cell-sup" rows="2" data-field="coverSupplier" data-idx="${idx}" aria-label="Cover Supplier, row ${idx + 1}">${escHtml(item.coverSupplier)}</textarea>
                   <button type="button" class="sup-pick-btn" data-pick-sup="coverSupplier" data-idx="${idx}" title="Select Cover Supplier">▾</button>
                 </div>
               </td>
@@ -1836,7 +1836,7 @@
               </td>
               <td>
                 <div class="sup-cell-wrap">
-                  <input type="text" id="insSup_${idx}" class="cell-edit cell-center" style="font-size:11.5px;" value="${escHtml(item.insertSupplier)}" data-field="insertSupplier" data-idx="${idx}" />
+                  <textarea id="insSup_${idx}" class="cell-edit cell-center cell-sup" rows="2" data-field="insertSupplier" data-idx="${idx}" aria-label="Insert Supplier, row ${idx + 1}">${escHtml(item.insertSupplier)}</textarea>
                   <button type="button" class="sup-pick-btn" data-pick-sup="insertSupplier" data-idx="${idx}" title="Select Insert Supplier">▾</button>
                 </div>
               </td>
@@ -1941,8 +1941,37 @@
       </table>
     `;
     refreshIssueMarkers();
+    autoGrowAllCellTextareas(paper);
     scheduleAutosave();
   }
+
+  // Grow remark / description text boxes to fit their text so the last line is never hidden
+  function autoGrowTextarea(el) {
+    if (!el || el.offsetParent === null) return;
+    el.style.height = 'auto';
+    const h = el.scrollHeight;
+    if (h > 0) el.style.height = (h + 2) + 'px';
+  }
+  function autoGrowAllCellTextareas(root) {
+    (root || document).querySelectorAll('textarea.cell-textarea, textarea.auto-grow').forEach(autoGrowTextarea);
+  }
+  document.addEventListener('input', (e) => {
+    const t = e.target;
+    if (t && t.tagName === 'TEXTAREA' && (t.classList.contains('cell-textarea') || t.classList.contains('auto-grow'))) {
+      autoGrowTextarea(t);
+    }
+  });
+  // Supplier cells wrap visually but stay single-line values (Enter moves on instead of adding a line break)
+  document.getElementById('liveExcelPaper').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('cell-sup')) {
+      e.preventDefault();
+      e.target.blur();
+    }
+  });
+  window.addEventListener('resize', () => {
+    clearTimeout(window.__pwiGrowT);
+    window.__pwiGrowT = setTimeout(() => autoGrowAllCellTextareas(document.getElementById('liveExcelPaper')), 150);
+  });
 
   function renderAll() {
     renderWorkbookTabsAndControls();
@@ -2228,7 +2257,10 @@
   function scrollToItemRow(itemIdx) {
     const tb = document.querySelector(`#liveExcelPaper tbody[data-item-idx="${itemIdx}"]`);
     if (!tb) return;
-    tb.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const r = tb.getBoundingClientRect();
+    const navH = document.querySelector('.app-navbar')?.offsetHeight || 0;
+    const fullyVisible = r.top >= navH && r.bottom <= window.innerHeight;
+    if (!fullyVisible) tb.scrollIntoView({ behavior: 'smooth', block: 'center' });
     tb.classList.add('row-flash');
     setTimeout(() => tb.classList.remove('row-flash'), 1600);
   }
@@ -3122,7 +3154,20 @@
     const prevImg = document.getElementById('batchLogoPreviewImg');
 
     if (hexLbl) hexLbl.textContent = spec.hex.toUpperCase();
-    if (swImg) swImg.src = generateColorSwatchBannerDataUrl(spec);
+    // Only preview a swatch when there is a real colorway (typed, detected from a logo, or picked hex)
+    const hasRealColorway = spec.hasExplicitInput || spec.hasStagedLogo || Boolean(stagedBatchArtwork.detectedColoro) ||
+      Boolean(stagedBatchArtwork.manualHex) || Boolean(stagedBatchArtwork.coloroCropDataUrl);
+    const swEmpty = document.getElementById('batchSwatchEmptyHint');
+    if (swImg) {
+      if (hasRealColorway) {
+        swImg.src = stagedBatchArtwork.coloroCropDataUrl || generateColorSwatchBannerDataUrl(spec);
+        swImg.classList.remove('hidden');
+      } else {
+        swImg.removeAttribute('src');
+        swImg.classList.add('hidden');
+      }
+    }
+    if (swEmpty) swEmpty.classList.toggle('hidden', hasRealColorway);
 
     if (stagedBatchArtwork.logoDataUrl) {
       emptyHint?.classList.add('hidden');
@@ -3603,9 +3648,11 @@
     applyPackPictureGrouping(newPack, mode);
     populateGeneratedItemsArtwork(newPack, logoColor, rule, sh);
 
+    const firstNewIdx = sh.items.length;
     sh.items.push(...newPack);
     setStagedBatchLogo(null);
     renderAll();
+    scrollToItemRow(firstNewIdx);
     if (!silent) {
       showToast(`Added ${newPack.length}-row Gender Pack (${newPack.map(p => `${p.gender}:${p.size}`).join(', ')}) — fill in the ART# codes`, 'success');
     }
@@ -3633,6 +3680,7 @@
     }
     sh.items.push(item);
     renderAll();
+    scrollToItemRow(sh.items.length - 1);
     showToast('Added SPP Sockliner row with Model Rule defaults', 'info');
   });
 
@@ -3672,10 +3720,12 @@
     applyPackPictureGrouping(generated, mode);
     populateGeneratedItemsArtwork(generated, logoColor, rule, sh);
 
+    const firstNewIdx = sh.items.length;
     sh.items.push(...generated);
     document.getElementById('batchArtInput').value = '';
     setStagedBatchLogo(null);
     renderAll();
+    scrollToItemRow(firstNewIdx);
     showToast(
       logoColor
         ? `Generated ${generated.length} formatted SPP row(s) with Color Swatch!`
@@ -3906,6 +3956,7 @@
     appState.editingRuleId = curRule.id;
     populateModelRulesModal();
     document.getElementById('modelRulesModal').classList.remove('hidden');
+    autoGrowAllCellTextareas(document.getElementById('genderRulesTableBody'));
   }
 
   function closeModelRulesModal() {
@@ -4001,16 +4052,17 @@
           <input type="number" min="1" max="9999" class="field-input" style="text-align:center;" value="${escHtml(gr.baseQty)}" data-gr-field="baseQty" data-gr-idx="${idx}" />
         </td>
         <td>
-          <textarea class="field-textarea" rows="2" style="font-size:11px;" data-gr-field="coverRemarkTpl" data-gr-idx="${idx}">${escHtml(gr.coverRemarkTpl)}</textarea>
+          <textarea class="field-textarea auto-grow" rows="2" style="font-size:11px;resize:vertical;" data-gr-field="coverRemarkTpl" data-gr-idx="${idx}">${escHtml(gr.coverRemarkTpl)}</textarea>
         </td>
         <td>
-          <textarea class="field-textarea" rows="2" style="font-size:11px;" data-gr-field="insertRemarkTpl" data-gr-idx="${idx}">${escHtml(gr.insertRemarkTpl)}</textarea>
+          <textarea class="field-textarea auto-grow" rows="2" style="font-size:11px;resize:vertical;" data-gr-field="insertRemarkTpl" data-gr-idx="${idx}">${escHtml(gr.insertRemarkTpl)}</textarea>
         </td>
         <td style="text-align:center;vertical-align:middle;">
           <button type="button" class="mini-icon-btn danger" data-remove-gr="${idx}" ${appState.editingGenderRulesDraft.length <= 1 ? 'disabled' : ''} title="Remove Gender Group">✕</button>
         </td>
       </tr>
     `).join('');
+    autoGrowAllCellTextareas(document.getElementById('genderRulesTableBody'));
   }
 
   document.getElementById('genderRulesTableBody').addEventListener('input', (e) => {
@@ -5181,6 +5233,65 @@
   };
   rowsSel.addEventListener('change', savePrintCfg);
   densSel.addEventListener('change', savePrintCfg);
+
+  // ---- Navbar dropdown menus ("More" and Print settings) ----
+  function setNavMenuOpen(btnId, panelId, open) {
+    const btn = document.getElementById(btnId);
+    const panel = document.getElementById(panelId);
+    if (!btn || !panel) return;
+    panel.classList.toggle('hidden', !open);
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  const NAV_MENUS = [['moreMenuBtn', 'moreMenuPanel'], ['printSettingsBtn', 'printMenuPanel']];
+  function closeAllNavMenus(exceptPanelId) {
+    NAV_MENUS.forEach(([b, pnl]) => { if (pnl !== exceptPanelId) setNavMenuOpen(b, pnl, false); });
+  }
+  function updatePrintSettingsSummary() {
+    const el = document.getElementById('printSettingsSummary');
+    if (!el) return;
+    const n = appState.sheets.filter(sh => sh.items && sh.items.length).length;
+    el.textContent = printCfg.scope === 'all'
+      ? `Prints all ${n} sheet tab${n !== 1 ? 's' : ''} with rows.`
+      : 'Prints only the open sheet tab.';
+  }
+  NAV_MENUS.forEach(([btnId, panelId]) => {
+    document.getElementById(btnId)?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const panel = document.getElementById(panelId);
+      const willOpen = panel.classList.contains('hidden');
+      closeAllNavMenus(panelId);
+      setNavMenuOpen(btnId, panelId, willOpen);
+      if (willOpen) {
+        if (panelId === 'printMenuPanel') updatePrintSettingsSummary();
+        panel.querySelector('button, select')?.focus();
+      }
+    });
+  });
+  // Picking an item in "More" closes the menu (the item's own handler still runs)
+  document.getElementById('moreMenuPanel')?.addEventListener('click', (e) => {
+    if (e.target.closest('.nav-menu-item')) setNavMenuOpen('moreMenuBtn', 'moreMenuPanel', false);
+  });
+  document.getElementById('printMenuPanel')?.addEventListener('change', updatePrintSettingsSummary);
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.nav-menu')) closeAllNavMenus();
+  });
+
+  // ---- Esc closes the topmost menu / popover / modal ----
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const isOpen = (id) => { const el = document.getElementById(id); return el && !el.classList.contains('hidden'); };
+    const openMenu = NAV_MENUS.find(([, pnl]) => isOpen(pnl));
+    if (openMenu) {
+      setNavMenuOpen(openMenu[0], openMenu[1], false);
+      document.getElementById(openMenu[0])?.focus();
+    } else if (isOpen('swatchEditorPopover')) closeSwatchEditorPopover();
+    else if (isOpen('wordHighlightPopover')) closeWordHighlightPopover();
+    else if (isOpen('supplierPopover')) closeSupplierPopover();
+    else if (isOpen('supplierModal')) closeSupplierModal();
+    else if (isOpen('modelRulesModal')) closeModelRulesModal();
+    else return;
+    e.preventDefault();
+  });
 
   // Ctrl+P / browser menu printing uses the same pages as the Print A4 button
   window.addEventListener('beforeprint', () => buildPrintPages(getSheetsToPrint()));
