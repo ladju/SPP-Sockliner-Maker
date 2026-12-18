@@ -443,6 +443,7 @@
 
   function saveStoredJson(key, value) {
     safeSetRawStorage(key, JSON.stringify(value));
+    if (key === STORAGE_KEYS.MODEL_RULES) onModelRulesSaved(value);   // team sync (no-op when off)
   }
 
   function sanitizeModelRules(list) {
@@ -3505,7 +3506,7 @@
   // sheet's Model Rule (in this browser, like Model Rules). Pasting a logo into the Quick Add
   // box compares it with that memory; a logo can belong to several models, so the user picks.
   const LOGO_LIBRARY_KEY = 'pwi_spp_sockliner_logo_library_v2'; // v2: design-only fingerprints
-  const LOGO_LIBRARY_MAX = 200;
+  const LOGO_LIBRARY_MAX = 500;
   const LOGO_FP_GRID = 32;             // design picture of 32 x 32 shades
   const LOGO_MATCH_MAX_DIST = 6;       // average shade difference in %: same design ~1-5, other designs ~8+
   const LOGO_SAME_ENTRY_DIST = 2;      // closer than this = the same logo already remembered
@@ -3531,6 +3532,7 @@
     logoLibrary.sort((a, b) => (b.t || 0) - (a.t || 0));
     logoLibrary = logoLibrary.slice(0, LOGO_LIBRARY_MAX);
     saveStoredJson(LOGO_LIBRARY_KEY, logoLibrary);
+    scheduleCloudPush();
   }
 
   function forgetLogoEntries(entries) {
@@ -3742,7 +3744,7 @@
     if (!withThumb) return { h, ar: bw / bh };
 
     // Small thumbnail for the "used on" chooser
-    const tS = Math.min(1, 96 / Math.max(bw, bh));
+    const tS = Math.min(1, 72 / Math.max(bw, bh));
     const t = document.createElement('canvas');
     t.width = Math.max(1, Math.round(bw * tS)); t.height = Math.max(1, Math.round(bh * tS));
     const tx = t.getContext('2d');
@@ -3750,7 +3752,7 @@
     tx.fillRect(0, 0, t.width, t.height);
     tx.drawImage(c, x0, y0, bw, bh, 0, 0, t.width, t.height);
 
-    return { h, ar: bw / bh, w: img.naturalWidth, ht: img.naturalHeight, thumb: t.toDataURL('image/jpeg', 0.75) };
+    return { h, ar: bw / bh, w: img.naturalWidth, ht: img.naturalHeight, thumb: t.toDataURL('image/jpeg', 0.7) };
   }
 
   // How different two design pictures are: average shade difference (0 = identical, 100 = opposite).
@@ -3992,6 +3994,15 @@
     showToast(msg, 'success', {
       actionLabel: 'Undo',
       onAction: () => {
+        // restored logos get a new time so the team copy (deleted / moved) is put back too
+        const nowList = new Map(logoLibrary.map(e => [e.id, JSON.stringify(e)]));
+        const t = Date.now();
+        snap.lib.forEach(e => { if (nowList.get(e.id) !== JSON.stringify(e)) e.t = t; });
+        if (cloudSync) {
+          const back = new Set(snap.lib.map(e => e.id));
+          cloudSync.state.tombstones = cloudSync.state.tombstones.filter(tb => !back.has(tb.id));
+          saveCloudState();
+        }
         logoLibrary = snap.lib;
         logoForgotten = snap.forgotten;
         saveLogoLibrary();
@@ -4007,6 +4018,14 @@
     const gone = logoLibrary.filter(e => set.has(e.gid));
     if (!gone.length) return 0;
     forgetLogoEntries(gone);
+    if (cloudSync) {
+      const t = Date.now();
+      gone.forEach(e => {
+        const rule = appState.modelRules.find(r => r.id === e.ruleId);
+        cloudSync.state.tombstones.push({ id: e.id, gid: e.gid, h: e.h, ar: e.ar, model: rule ? rule.name : e.model, t });
+      });
+      saveCloudState();
+    }
     logoLibrary = logoLibrary.filter(e => !set.has(e.gid));
     saveLogoLibrary();
     return new Set(gone.map(e => e.gid)).size;
@@ -4039,6 +4058,12 @@
     const orphanGroups = groups.filter(g => !rules.some(r => r.id === g.entries[0].ruleId));
     if (orphanGroups.length) sections.push({ title: 'Model no longer exists', ruleId: '', groups: orphanGroups, orphan: true });
 
+    const foot = document.getElementById('logoLibraryFootNote');
+    if (foot) {
+      foot.textContent = cloudSync
+        ? `Shared with everyone using this app (team sync${cloudSync.status === 'ok' ? '' : ' — offline right now, changes are sent when it is back'}). A deleted logo is deleted for everyone.`
+        : 'Saved in this browser only. A deleted logo is not learned again from your saved work or imports, only when you use it on rows again.';
+    }
     const sub = document.getElementById('logoLibrarySub');
     if (sub) {
       sub.textContent = groups.length
@@ -4143,7 +4168,8 @@
       const snap = snapshotLogoMemory();
       // don't learn it back for the old model from saved rows of that model
       forgetLogoEntries(entries.filter(x => x.ruleId !== rule.id));
-      entries.forEach(x => { x.ruleId = rule.id; x.model = rule.name; });
+      const movedAt = Date.now();
+      entries.forEach(x => { x.ruleId = rule.id; x.model = rule.name; x.t = movedAt; });
       saveLogoLibrary();
       renderLogoLibrary();
       offerLogoUndo(`Logo moved to ${rule.name}`, snap);
@@ -4175,6 +4201,460 @@
       if (f) loadValidatedImageFile(f, addLogoToLibraryByHand);
     });
   })();
+
+  // ---- Team sync: saved logos and Model Rules shared through Firebase Cloud Firestore ----
+  // Settings come from cloud-config.js; with no projectId nothing leaves this browser.
+  // Logos: one document per logo copy (id = local id). Model Rules: one document per model
+  // name (rule ids stay local). Newest change wins; deletes are kept as deleted = true.
+  // Only changes made in this app are pushed, so an old offline file that writes its own copy
+  // of the rules at startup never overwrites the team's newer rules.
+  var cloudSync = null;
+  (function initCloudSync() {
+    const cfg = window.PWI_CLOUD_CONFIG || {};
+    const projectId = String(cfg.projectId || '').trim();
+    if (!projectId || typeof fetch !== 'function') return;
+    const host = String(cfg.endpoint || 'https://firestore.googleapis.com').replace(/\/+$/, '');
+    const docsPath = `projects/${projectId}/databases/(default)/documents`;
+    const STATE_KEY = 'pwi_spp_cloud_sync_v1';
+    const stored = loadStoredJson(STATE_KEY, {});
+    cloudSync = {
+      docsPath,
+      base: `${host}/v1/${docsPath}`,
+      keyQs: cfg.apiKey ? `?key=${encodeURIComponent(String(cfg.apiKey).trim())}` : '',
+      STATE_KEY,
+      state: {
+        lastLogoSt: stored.lastLogoSt || '1970-01-01T00:00:00Z',
+        pushedLogos: stored.pushedLogos && typeof stored.pushedLogos === 'object' ? stored.pushedLogos : {},
+        tombstones: Array.isArray(stored.tombstones) ? stored.tombstones : [],
+        dirtyRules: stored.dirtyRules && typeof stored.dirtyRules === 'object' ? stored.dirtyRules : {}
+      },
+      lastRulesByKey: null,   // set right below: rules as loaded, so only in-app edits count as changes
+      ready: false,        // first pull done: only then are local-only changes pushed
+      busy: false,
+      again: false,
+      applyingRemote: false,
+      status: 'starting',
+      lastOk: 0,
+      timer: null,
+      pushTimer: null
+    };
+    cloudSync.lastRulesByKey = JSON.parse(JSON.stringify(rulesByCloudKey(appState.modelRules)));
+  })();
+
+  function saveCloudState() {
+    if (!cloudSync) return;
+    saveStoredJson(cloudSync.STATE_KEY, cloudSync.state);
+  }
+
+  function ruleCloudKey(name) {
+    return 'm_' + normRuleName(name).replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 100);
+  }
+
+  function ruleCloudData(rule) {
+    const copy = { ...rule };
+    delete copy.id;
+    return JSON.stringify(copy);
+  }
+
+  function rulesByCloudKey(list) {
+    const map = {};
+    (list || []).forEach(r => { if (r && normRuleName(r.name)) map[ruleCloudKey(r.name)] = r; });
+    return map;
+  }
+
+  // Called by saveStoredJson whenever the app itself saves Model Rules
+  function onModelRulesSaved(list) {
+    if (!cloudSync || cloudSync.applyingRemote) return;
+    const now = rulesByCloudKey(list);
+    const before = cloudSync.lastRulesByKey || {};
+    const t = Date.now();
+    Object.keys(now).forEach(k => {
+      if (!before[k] || ruleCloudData(before[k]) !== ruleCloudData(now[k])) cloudSync.state.dirtyRules[k] = { t };
+    });
+    let renamedLogos = false;
+    Object.keys(before).forEach(k => {
+      if (now[k]) return;
+      cloudSync.state.dirtyRules[k] = { t, deleted: true, name: before[k].name };
+      // renamed (same rule, new name): move its logos to the new name for everyone
+      const renamed = Object.values(now).find(r => r.id === before[k].id);
+      if (renamed) {
+        logoLibrary.forEach(e => {
+          if (e.ruleId === renamed.id) { e.model = renamed.name; e.t = t; renamedLogos = true; }
+        });
+      }
+    });
+    if (renamedLogos) saveLogoLibrary();
+    cloudSync.lastRulesByKey = JSON.parse(JSON.stringify(now));
+    saveCloudState();
+    scheduleCloudPush();
+  }
+
+  // Firestore REST value helpers
+  const fsStr = (v) => ({ stringValue: String(v ?? '') });
+  const fsInt = (v) => ({ integerValue: String(Math.round(Number(v) || 0)) });
+  const fsNum = (v) => ({ doubleValue: Number(v) || 0 });
+  const fsBool = (v) => ({ booleanValue: Boolean(v) });
+  function fsRead(fields, name) {
+    const f = fields?.[name];
+    if (!f) return undefined;
+    if ('stringValue' in f) return f.stringValue;
+    if ('integerValue' in f) return Number(f.integerValue);
+    if ('doubleValue' in f) return Number(f.doubleValue);
+    if ('booleanValue' in f) return f.booleanValue;
+    if ('timestampValue' in f) return f.timestampValue;
+    return undefined;
+  }
+
+  async function cloudFetch(path, body) {
+    const res = await fetch(`${cloudSync.base}${path}${cloudSync.keyQs}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (!res.ok) {
+      let msg = `HTTP ${res.status}`;
+      let raw = '';
+      try { raw = await res.text(); msg = JSON.parse(raw)?.error?.message || msg; } catch (e) { /* not JSON */ }
+      const err = new Error(msg);
+      err.status = res.status;
+      err.reason = '';
+      try { err.reason = (JSON.parse(raw)?.error?.details || []).map(d => d.reason).filter(Boolean).join(' '); } catch (e) { /* not JSON */ }
+      throw err;
+    }
+    return res.json();
+  }
+
+  async function cloudCommit(writes) {
+    // Small batches; if a batch is refused, retry one by one so one bad document can't block the rest
+    const failed = [];
+    for (let i = 0; i < writes.length; i += 40) {
+      const batch = writes.slice(i, i + 40);
+      try {
+        await cloudFetch(':commit', { writes: batch.map(w => w.write) });
+        batch.forEach(w => w.onOk());
+      } catch (err) {
+        if (!err.status || err.status >= 500 || err.status === 429) throw err;   // offline / server trouble
+        for (const w of batch) {
+          try { await cloudFetch(':commit', { writes: [w.write] }); w.onOk(); } catch (e2) {
+            if (!e2.status || e2.status >= 500 || e2.status === 429) throw e2;
+            failed.push(w);
+          }
+        }
+      }
+    }
+    if (failed.length) console.warn(`Team sync: ${failed.length} change(s) refused by the database rules.`);
+  }
+
+  function cloudWrite(collection, id, fields) {
+    return {
+      update: { name: `${cloudSync.docsPath}/${collection}/${id}`, fields },
+      updateTransforms: [{ fieldPath: 'st', setToServerValue: 'REQUEST_TIME' }]
+    };
+  }
+
+  async function cloudQueryAll(collection, sinceIso) {
+    const out = [];
+    let since = sinceIso;
+    for (let page = 0; page < 50; page++) {
+      const rows = await cloudFetch(':runQuery', {
+        structuredQuery: {
+          from: [{ collectionId: collection }],
+          where: { fieldFilter: { field: { fieldPath: 'st' }, op: 'GREATER_THAN', value: { timestampValue: since } } },
+          orderBy: [{ field: { fieldPath: 'st' }, direction: 'ASCENDING' }],
+          limit: 300
+        }
+      });
+      const docs = (rows || []).map(r => r.document).filter(Boolean);
+      out.push(...docs);
+      if (docs.length < 300) break;
+      since = fsRead(docs[docs.length - 1].fields, 'st');
+    }
+    return out;
+  }
+
+  function resolveRuleForModelName(name) {
+    return appState.modelRules.find(r => normRuleName(r.name) === normRuleName(name)) || null;
+  }
+
+  // Logos whose model arrived later (or was renamed) get linked to the local rule by name
+  function relinkLogoEntries() {
+    let changed = false;
+    logoLibrary.forEach(e => {
+      if (appState.modelRules.some(r => r.id === e.ruleId)) return;
+      const r = resolveRuleForModelName(e.model);
+      if (r) { e.ruleId = r.id; changed = true; }
+    });
+    return changed;
+  }
+
+  function applyRemoteRules(docs) {
+    if (!document.getElementById('modelRulesModal')?.classList.contains('hidden')) return false; // not while editing rules
+    const local = rulesByCloudKey(appState.modelRules);
+    let changed = false;
+    docs.forEach(doc => {
+      const key = doc.name.split('/').pop();
+      const t = fsRead(doc.fields, 't') || 0;
+      const deleted = fsRead(doc.fields, 'deleted') === true;
+      const dirty = cloudSync.state.dirtyRules[key];
+      if (dirty) {
+        if (t > dirty.t) delete cloudSync.state.dirtyRules[key];   // someone saved later: theirs wins
+        else return;                                                // ours is newer: it will be pushed
+      }
+      if (deleted) {
+        if (local[key]) {
+          appState.modelRules = appState.modelRules.filter(r => r !== local[key]);
+          delete local[key];
+          changed = true;
+        }
+        return;
+      }
+      const data = fsRead(doc.fields, 'data');
+      let parsed;
+      try { parsed = JSON.parse(data); } catch (e) { return; }
+      if (!parsed || !normRuleName(parsed.name)) return;
+      if (local[key] && ruleCloudData(local[key]) === data) return;
+      const id = local[key]?.id || `rule_team_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      const merged = { ...parsed, id };
+      if (local[key]) appState.modelRules = appState.modelRules.map(r => (r === local[key] ? merged : r));
+      else appState.modelRules.push(merged);
+      local[key] = merged;
+      changed = true;
+    });
+    // Local rules the team doesn't have yet (made before sync was set up): share them
+    const remoteKeys = new Set(docs.map(d => d.name.split('/').pop()));
+    Object.keys(local).forEach(k => {
+      if (!remoteKeys.has(k) && !cloudSync.state.dirtyRules[k]) cloudSync.state.dirtyRules[k] = { t: Date.now() };
+    });
+    if (changed) {
+      appState.modelRules = sanitizeModelRules(appState.modelRules);
+      appState.sheets.forEach(sh => {
+        if (!appState.modelRules.some(r => r.id === sh.modelRuleId)) {
+          const byName = resolveRuleForModelName(sh.header?.model || sh.name);
+          sh.modelRuleId = (byName || appState.modelRules[0]).id;
+        }
+      });
+      cloudSync.applyingRemote = true;
+      try { saveStoredJson(STORAGE_KEYS.MODEL_RULES, appState.modelRules); } finally { cloudSync.applyingRemote = false; }
+    }
+    return changed;
+  }
+
+  function applyRemoteLogos(docs) {
+    let changed = false;
+    docs.forEach(doc => {
+      const id = doc.name.split('/').pop();
+      const t = fsRead(doc.fields, 't') || 0;
+      const deleted = fsRead(doc.fields, 'deleted') === true;
+      const model = fsRead(doc.fields, 'model') || '';
+      const idx = logoLibrary.findIndex(e => e.id === id);
+      const local = idx >= 0 ? logoLibrary[idx] : null;
+      if (local && (local.t || 0) > t) return;                      // our change is newer
+      if (!local) {
+        // deleted here (waiting to be sent, or after we last saw this version): don't bring it back
+        if (cloudSync.state.tombstones.some(tb => tb.id === id && tb.t >= t)) return;
+        const seen = cloudSync.state.pushedLogos[id];
+        if (!deleted && seen !== undefined && seen >= t) return;
+      }
+      if (deleted) {
+        if (local) { logoLibrary.splice(idx, 1); changed = true; }
+        const h = fsRead(doc.fields, 'h');
+        const rule = resolveRuleForModelName(model);
+        if (h && rule && !logoForgotten.some(f => f.h === h && f.ruleId === rule.id)) {
+          logoForgotten.push({ h, ruleId: rule.id });
+          logoForgotten = logoForgotten.slice(-300);
+          saveStoredJson(LOGO_FORGOTTEN_KEY, logoForgotten);
+        }
+        cloudSync.state.pushedLogos[id] = t;
+        return;
+      }
+      const h = fsRead(doc.fields, 'h');
+      if (typeof h !== 'string' || h.length !== LOGO_FP_GRID * LOGO_FP_GRID) return;
+      const rule = resolveRuleForModelName(model);
+      const entry = {
+        id,
+        gid: fsRead(doc.fields, 'gid') || id,
+        h,
+        ar: fsRead(doc.fields, 'ar') || 1,
+        ruleId: rule ? rule.id : `team:${normRuleName(model)}`,
+        model,
+        thumb: fsRead(doc.fields, 'thumb') || '',
+        t
+      };
+      if (local && local.ruleId !== entry.ruleId) {
+        // moved by someone else: like a local move, don't learn it back for the old model
+        forgetLogoEntries([{ h: local.h, ruleId: local.ruleId }]);
+      }
+      if (local) logoLibrary[idx] = entry; else logoLibrary.push(entry);
+      cloudSync.state.pushedLogos[id] = t;
+      changed = true;
+    });
+    return changed;
+  }
+
+  function collectCloudWrites() {
+    const writes = [];
+    const st = cloudSync.state;
+    // Model Rules changed in this app
+    const local = rulesByCloudKey(appState.modelRules);
+    Object.entries(st.dirtyRules).forEach(([key, d]) => {
+      const rule = local[key];
+      const deleted = !rule;
+      writes.push({
+        write: cloudWrite('modelRules', key, {
+          name: fsStr(rule ? rule.name : (d.name || key)),
+          data: fsStr(rule ? ruleCloudData(rule) : ''),
+          t: fsInt(d.t),
+          deleted: fsBool(deleted)
+        }),
+        onOk: () => { if (st.dirtyRules[key] && st.dirtyRules[key].t === d.t) delete st.dirtyRules[key]; }
+      });
+    });
+    // Logos added, moved or re-used here
+    logoLibrary.forEach(e => {
+      if (st.pushedLogos[e.id] === e.t) return;
+      const rule = appState.modelRules.find(r => r.id === e.ruleId);
+      const model = rule ? rule.name : e.model;
+      if (!model) return;
+      const t = e.t || Date.now();
+      writes.push({
+        write: cloudWrite('logos', e.id, {
+          gid: fsStr(e.gid || e.id), h: fsStr(e.h), ar: fsNum(e.ar), model: fsStr(model),
+          thumb: fsStr(e.thumb || ''), t: fsInt(t), deleted: fsBool(false)
+        }),
+        onOk: () => { st.pushedLogos[e.id] = t; }
+      });
+    });
+    // Logos deleted here
+    st.tombstones.forEach(tb => {
+      writes.push({
+        write: cloudWrite('logos', tb.id, {
+          gid: fsStr(tb.gid || tb.id), h: fsStr(tb.h), ar: fsNum(tb.ar), model: fsStr(tb.model || ''),
+          thumb: fsStr(''), t: fsInt(tb.t), deleted: fsBool(true)
+        }),
+        onOk: () => {
+          st.tombstones = st.tombstones.filter(x => x !== tb);
+          st.pushedLogos[tb.id] = tb.t;
+        }
+      });
+    });
+    return writes;
+  }
+
+  // Plain-language cause of a failed sync, for the "Team sync offline" pill
+  function explainCloudError(err) {
+    const msg = String(err?.message || err || '');
+    const all = `${msg} ${err?.reason || ''}`;
+    if (!err?.status) return navigator.onLine === false
+      ? 'This computer is not connected to the internet.'
+      : 'The team database could not be reached (no internet, or the network blocks Google services).';
+    if (/does not exist|NOT_FOUND/i.test(all) || err.status === 404) return 'The Firestore database has not been created yet (Firebase console > Build > Firestore Database > Create database).';
+    if (/ACCESS_DENIED|denied on the service/i.test(all)) return 'Firebase doesn\'t know a database for this project. Check that projectId in cloud-config.js is the exact Project ID (Project settings > General; it can end in extra letters/numbers) and that the Firestore database has been created.';
+    if (/insufficient permissions/i.test(all)) return 'The database rules are not set yet (Firestore Database > Rules: paste firestore.rules and click Publish).';
+    if (/SERVICE_DISABLED|has not been used|is disabled/i.test(all)) return 'The Cloud Firestore API is turned off for this project (create the Firestore database in the Firebase console, then wait a few minutes).';
+    if (/API_KEY_INVALID|API key not valid/i.test(all)) return 'The apiKey in cloud-config.js is not valid.';
+    if (/REFERRER_BLOCKED|referer/i.test(all)) return 'The API key only allows certain websites (Google Cloud console > Credentials: remove the website restriction).';
+    if (/API_KEY_SERVICE_BLOCKED|blocked/i.test(all)) return 'The API key is not allowed to use Cloud Firestore (Google Cloud console > Credentials: add Cloud Firestore API to the key).';
+    if (err.status === 429) return 'The free daily limit was reached; it resets tomorrow.';
+    return `The team database refused the request (${msg.replace(/\.$/, "")}).`;
+  }
+
+  function setCloudStatus(status) {
+    if (!cloudSync) return;
+    cloudSync.status = status;
+    const pill = document.getElementById('cloudStatusPill');
+    if (!pill) return;
+    pill.classList.remove('hidden', 'is-error', 'is-busy');
+    const ago = cloudSync.lastOk ? new Date(cloudSync.lastOk).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+    if (status === 'syncing') {
+      pill.textContent = 'Team sync…';
+      pill.classList.add('is-busy');
+    } else if (status === 'ok') {
+      pill.textContent = 'Team sync on';
+      pill.title = `Saved logos and Model Rules are shared with everyone using this app. Last synced ${ago}.`;
+    } else {
+      pill.textContent = 'Team sync offline';
+      pill.classList.add('is-error');
+      pill.title = `${cloudSync.lastError || 'Can\'t reach the team database.'} Click for details. Your changes are kept and sent when it's back.`;
+    }
+  }
+
+  // Pull the team's changes, then push ours
+  async function runCloudSync() {
+    if (!cloudSync) return;
+    if (cloudSync.busy) { cloudSync.again = true; return; }
+    cloudSync.busy = true;
+    setCloudStatus('syncing');
+    try {
+      if (!cloudSync.lastRulesByKey) cloudSync.lastRulesByKey = JSON.parse(JSON.stringify(rulesByCloudKey(appState.modelRules)));
+      const [ruleDocs, logoDocs] = await Promise.all([
+        cloudQueryAll('modelRules', '1970-01-01T00:00:00Z'),          // few documents: always read all
+        cloudQueryAll('logos', cloudSync.state.lastLogoSt)
+      ]);
+      const rulesChanged = applyRemoteRules(ruleDocs);
+      if (rulesChanged) cloudSync.lastRulesByKey = JSON.parse(JSON.stringify(rulesByCloudKey(appState.modelRules)));
+      let logosChanged = applyRemoteLogos(logoDocs);
+      if (relinkLogoEntries()) logosChanged = true;
+      if (logoDocs.length) {
+        // step back a minute so a document saved at nearly the same moment is never skipped
+        const newest = fsRead(logoDocs[logoDocs.length - 1].fields, 'st');
+        const back = new Date(Date.parse(newest) - 60000).toISOString();
+        if (back > cloudSync.state.lastLogoSt) cloudSync.state.lastLogoSt = back;
+      }
+      if (logosChanged) {
+        cloudSync.applyingRemote = true;
+        try { saveLogoLibrary(); } finally { cloudSync.applyingRemote = false; }
+      }
+      cloudSync.ready = true;
+      await cloudCommit(collectCloudWrites());
+      // forget push records of logos that are gone
+      const ids = new Set(logoLibrary.map(e => e.id));
+      Object.keys(cloudSync.state.pushedLogos).forEach(id => { if (!ids.has(id) && !cloudSync.state.tombstones.some(tb => tb.id === id)) delete cloudSync.state.pushedLogos[id]; });
+      saveCloudState();
+      cloudSync.lastOk = Date.now();
+      cloudSync.lastError = '';
+      setCloudStatus('ok');
+      if (rulesChanged) {
+        renderAll();
+        if (!document.getElementById('learnRuleModal')?.classList.contains('hidden')) { /* keep the open preview as is */ }
+      }
+      if ((rulesChanged || logosChanged) && !document.getElementById('logoLibraryModal')?.classList.contains('hidden')) renderLogoLibrary();
+    } catch (err) {
+      cloudSync.lastError = explainCloudError(err);
+      console.warn('Team sync failed:', err?.status || '', err?.message || err, err?.reason || '');
+      saveCloudState();
+      setCloudStatus('error');
+    } finally {
+      cloudSync.busy = false;
+      if (cloudSync.again) {
+        cloudSync.again = false;
+        setTimeout(runCloudSync, 300);
+      }
+    }
+  }
+
+  function scheduleCloudPush() {
+    if (!cloudSync || cloudSync.applyingRemote || !cloudSync.ready) return;
+    clearTimeout(cloudSync.pushTimer);
+    cloudSync.pushTimer = setTimeout(runCloudSync, 800);
+  }
+
+  function startCloudSync() {
+    if (!cloudSync) return;
+    const pill = document.getElementById('cloudStatusPill');
+    if (pill) {
+      pill.style.cursor = 'pointer';
+      pill.addEventListener('click', () => {
+        if (cloudSync.status === 'error') showToast(`Team sync offline: ${cloudSync.lastError} Trying again now…`, 'warning', { duration: 12000 });
+        else if (cloudSync.status === 'ok') showToast('Team sync on: saved logos and Model Rules are shared with everyone using this app.', 'info');
+        runCloudSync();
+      });
+    }
+    setCloudStatus('syncing');
+    runCloudSync();
+    cloudSync.timer = setInterval(() => { if (document.visibilityState === 'visible') runCloudSync(); }, 3 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') runCloudSync(); });
+    window.addEventListener('online', () => runCloudSync());
+  }
 
   // ---- Inline Sheet Color Swatch Editor Popover ----
   let activeSwatchEditIdx = null;
@@ -6660,14 +7140,16 @@ try {
         });
         bundled = '<!DOCTYPE html>\n' + clone.outerHTML.replace('<head>', () => `<head>\n${bootstrapState}`);
       } else {
-        const [cssResp, xlsxResp, colResp, pdfResp, appResp, htmlResp] = await Promise.all([
+        const [cssResp, xlsxResp, colResp, pdfResp, appResp, htmlResp, cloudResp] = await Promise.all([
           fetch('./styles.css'),
           fetch('./xlsx-exporter.js'),
           fetch('./coloro-catalog.js'),
           fetch('./pdf-techpack-parser.js'),
           fetch('./app.js'),
-          fetch('./index.html')
+          fetch('./index.html'),
+          fetch('./cloud-config.js').catch(() => null)
         ]);
+        const cloudTxt = cloudResp && cloudResp.ok ? await cloudResp.text() : 'window.PWI_CLOUD_CONFIG = {};';
         const [cssTxt, xlsxTxt, colTxt, pdfTxt, appTxt, htmlTxt] = await Promise.all([
           cssResp.text(),
           xlsxResp.text(),
@@ -6682,6 +7164,7 @@ try {
           .replace('<script src="./xlsx-exporter.js"></script>', () => `<script>${xlsxTxt.replace(/<\/script>/gi, '<\\/script>')}<\/script>`)
           .replace('<script src="./coloro-catalog.js"></script>', () => `<script>${colTxt.replace(/<\/script>/gi, '<\\/script>')}<\/script>`)
           .replace('<script src="./pdf-techpack-parser.js"></script>', () => `<script>${pdfTxt.replace(/<\/script>/gi, '<\\/script>')}<\/script>`)
+          .replace('<script src="./cloud-config.js"></script>', () => `<script>${cloudTxt.replace(/<\/script>/gi, '<\\/script>')}<\/script>`)
           .replace('<script src="./app.js"></script>', () => `<script>${appTxt.replace(/<\/script>/gi, '<\\/script>')}<\/script>`);
       }
 
@@ -6771,6 +7254,7 @@ try {
   renderAll();
   // Restore the draft, then remember the logos already in it (fills the logo memory for existing work)
   Promise.resolve(restoreDraftOnBoot()).finally(() => {
+    startCloudSync();
     setTimeout(() => rememberWorkbookLogos(appState.sheets, 40), 1500);
   });
 })();

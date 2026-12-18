@@ -34,6 +34,7 @@
             <span class="status-pill status-pill-emerald">100% Free &amp; Offline</span>
             <span class="status-pill status-pill-sky" id="workbookStatsPill">2 Sheets · 10 Items</span>
             <span class="status-pill status-pill-save" id="autosaveStatusPill" role="status" aria-live="polite" title="Auto-saved in this browser on this computer only (not uploaded anywhere).">Auto-save on</span>
+            <span class="status-pill status-pill-cloud hidden" id="cloudStatusPill" role="status" aria-live="polite">Team sync</span>
           </div>
           <p class="brand-subtitle">Surat Perintah Pekerjaan (SPP) Sockliner · Auto-formatting Cover &amp; Insert 3-Row Matrix + Customized Model Rules</p>
         </div>
@@ -791,7 +792,7 @@
         <div id="logoLibraryBody"></div>
       </div>
       <div class="modal-footer">
-        <span class="learn-foot-note">Saved in this browser only. A deleted logo is not learned again from your saved work or imports, only when you use it on rows again.</span>
+        <span class="learn-foot-note" id="logoLibraryFootNote">Saved in this browser only. A deleted logo is not learned again from your saved work or imports, only when you use it on rows again.</span>
         <button type="button" id="doneLogoLibraryBtn" class="btn btn-light">Done</button>
       </div>
     </div>
@@ -802,6 +803,7 @@
   <script src="./xlsx-exporter.js"></script>
   <script src="./coloro-catalog.js"></script>
   <script src="./pdf-techpack-parser.js"></script>
+  <script src="./cloud-config.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>
