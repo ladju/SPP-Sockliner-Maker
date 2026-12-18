@@ -9846,9 +9846,12 @@ window.PWI_CLOUD_CONFIG = {
     });
     if (!res.ok) {
       let msg = `HTTP ${res.status}`;
-      try { msg = (await res.json())?.error?.message || msg; } catch (e) { /* not JSON */ }
+      let raw = '';
+      try { raw = await res.text(); msg = JSON.parse(raw)?.error?.message || msg; } catch (e) { /* not JSON */ }
       const err = new Error(msg);
       err.status = res.status;
+      err.reason = '';
+      try { err.reason = (JSON.parse(raw)?.error?.details || []).map(d => d.reason).filter(Boolean).join(' '); } catch (e) { /* not JSON */ }
       throw err;
     }
     return res.json();
@@ -10070,6 +10073,23 @@ window.PWI_CLOUD_CONFIG = {
     return writes;
   }
 
+  // Plain-language cause of a failed sync, for the "Team sync offline" pill
+  function explainCloudError(err) {
+    const msg = String(err?.message || err || '');
+    const all = `${msg} ${err?.reason || ''}`;
+    if (!err?.status) return navigator.onLine === false
+      ? 'This computer is not connected to the internet.'
+      : 'The team database could not be reached (no internet, or the network blocks Google services).';
+    if (/does not exist|NOT_FOUND/i.test(all) || err.status === 404) return 'The Firestore database has not been created yet (Firebase console > Build > Firestore Database > Create database).';
+    if (/insufficient permissions/i.test(all)) return 'The database rules are not set yet (Firestore Database > Rules: paste firestore.rules and click Publish).';
+    if (/SERVICE_DISABLED|has not been used|is disabled/i.test(all)) return 'The Cloud Firestore API is turned off for this project (create the Firestore database in the Firebase console, then wait a few minutes).';
+    if (/API_KEY_INVALID|API key not valid/i.test(all)) return 'The apiKey in cloud-config.js is not valid.';
+    if (/REFERRER_BLOCKED|referer/i.test(all)) return 'The API key only allows certain websites (Google Cloud console > Credentials: remove the website restriction).';
+    if (/API_KEY_SERVICE_BLOCKED|blocked/i.test(all)) return 'The API key is not allowed to use Cloud Firestore (Google Cloud console > Credentials: add Cloud Firestore API to the key).';
+    if (err.status === 429) return 'The free daily limit was reached; it resets tomorrow.';
+    return `The team database refused the request (${msg.replace(/\.$/, "")}).`;
+  }
+
   function setCloudStatus(status) {
     if (!cloudSync) return;
     cloudSync.status = status;
@@ -10086,7 +10106,7 @@ window.PWI_CLOUD_CONFIG = {
     } else {
       pill.textContent = 'Team sync offline';
       pill.classList.add('is-error');
-      pill.title = `Can't reach the team database right now (${cloudSync.lastError || 'no connection'}). Your changes are kept and sent when it's back.`;
+      pill.title = `${cloudSync.lastError || 'Can\'t reach the team database.'} Click for details. Your changes are kept and sent when it's back.`;
     }
   }
 
@@ -10131,7 +10151,8 @@ window.PWI_CLOUD_CONFIG = {
       }
       if ((rulesChanged || logosChanged) && !document.getElementById('logoLibraryModal')?.classList.contains('hidden')) renderLogoLibrary();
     } catch (err) {
-      cloudSync.lastError = err?.message || String(err);
+      cloudSync.lastError = explainCloudError(err);
+      console.warn('Team sync failed:', err?.status || '', err?.message || err, err?.reason || '');
       saveCloudState();
       setCloudStatus('error');
     } finally {
@@ -10151,6 +10172,15 @@ window.PWI_CLOUD_CONFIG = {
 
   function startCloudSync() {
     if (!cloudSync) return;
+    const pill = document.getElementById('cloudStatusPill');
+    if (pill) {
+      pill.style.cursor = 'pointer';
+      pill.addEventListener('click', () => {
+        if (cloudSync.status === 'error') showToast(`Team sync offline: ${cloudSync.lastError} Trying again now…`, 'warning', { duration: 12000 });
+        else if (cloudSync.status === 'ok') showToast('Team sync on: saved logos and Model Rules are shared with everyone using this app.', 'info');
+        runCloudSync();
+      });
+    }
     setCloudStatus('syncing');
     runCloudSync();
     cloudSync.timer = setInterval(() => { if (document.visibilityState === 'visible') runCloudSync(); }, 3 * 60 * 1000);
