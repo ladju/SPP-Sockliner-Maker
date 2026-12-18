@@ -8877,7 +8877,7 @@ body:has(.modal-backdrop:not(.hidden)) .toast-stack {
   // box compares it with that memory; a logo can belong to several models, so the user picks.
   const LOGO_LIBRARY_KEY = 'pwi_spp_sockliner_logo_library_v1';
   const LOGO_LIBRARY_MAX = 200;
-  const LOGO_MATCH_MAX_DIST = 22;      // of 128 fingerprint bits
+  const LOGO_MATCH_MAX_DIST = 30;      // of 128 fingerprint bits (same logo ~0-25, different logos ~45+)
   const LOGO_SAME_ENTRY_DIST = 6;      // closer than this = the same logo already remembered
   let logoLibrary = (() => {
     const raw = loadStoredJson(LOGO_LIBRARY_KEY, []);
@@ -8907,16 +8907,53 @@ body:has(.modal-backdrop:not(.hidden)) .toast-stack {
     if (fingerprintCache.has(dataUrl)) return fingerprintCache.get(dataUrl);
     const img = await loadImageEl(dataUrl);
     if (!img || !img.naturalWidth || !img.naturalHeight) return null;
+    const fp = fingerprintFromImage(img, 0, true, LOGO_FP_SIDE);
+    if (fp) fingerprintCache.set(dataUrl, fp);
+    return fp;
+  }
 
-    const scale = Math.min(1, 320 / Math.max(img.naturalWidth, img.naturalHeight));
-    const W = Math.max(1, Math.round(img.naturalWidth * scale));
-    const H = Math.max(1, Math.round(img.naturalHeight * scale));
+  // Fingerprints of the logo turned back by every LOGO_ROTATE_STEP degrees, so a rotated or
+  // upside-down paste still matches the way the logo was remembered.
+  const LOGO_ROTATE_STEP = 3;
+  const LOGO_FP_SIDE = 200;           // remembered and pasted logos are measured at the same size
+  const rotatedFingerprintCache = new Map();
+  async function computeRotatedFingerprints(dataUrl) {
+    if (rotatedFingerprintCache.has(dataUrl)) return rotatedFingerprintCache.get(dataUrl);
+    const img = await loadImageEl(dataUrl);
+    if (!img || !img.naturalWidth || !img.naturalHeight) return [];
+    const list = [];
+    for (let a = 0; a < 360; a += LOGO_ROTATE_STEP) {
+      const fp = fingerprintFromImage(img, a, false, LOGO_FP_SIDE);
+      if (fp) list.push(fp);
+    }
+    rotatedFingerprintCache.clear();
+    rotatedFingerprintCache.set(dataUrl, list);
+    return list;
+  }
+
+  function fingerprintFromImage(img, angleDeg = 0, withThumb = false, maxSide = 320) {
+    const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+    const iw = Math.max(1, Math.round(img.naturalWidth * scale));
+    const ih = Math.max(1, Math.round(img.naturalHeight * scale));
+    const rad = angleDeg * Math.PI / 180;
+    const W = angleDeg ? Math.ceil(Math.abs(iw * Math.cos(rad)) + Math.abs(ih * Math.sin(rad))) + 2 : iw;
+    const H = angleDeg ? Math.ceil(Math.abs(iw * Math.sin(rad)) + Math.abs(ih * Math.cos(rad))) + 2 : ih;
     const c = document.createElement('canvas');
     c.width = W; c.height = H;
     const ctx = c.getContext('2d', { willReadFrequently: true });
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, W, H);
-    ctx.drawImage(img, 0, 0, W, H);
+    if (angleDeg) {
+      // white under the image so the rotated corners stay "background"
+      ctx.save();
+      ctx.translate(W / 2, H / 2);
+      ctx.rotate(rad);
+      ctx.fillRect(-iw / 2, -ih / 2, iw, ih);
+      ctx.drawImage(img, -iw / 2, -ih / 2, iw, ih);
+      ctx.restore();
+    } else {
+      ctx.drawImage(img, 0, 0, W, H);
+    }
     const px = ctx.getImageData(0, 0, W, H).data;
 
     // Bounding box of non-white pixels
@@ -8958,6 +8995,8 @@ body:has(.modal-backdrop:not(.hidden)) .toast-stack {
     let h = '';
     for (let i = 0; i < 128; i += 4) h += ((bits[i] << 3) | (bits[i + 1] << 2) | (bits[i + 2] << 1) | bits[i + 3]).toString(16);
 
+    if (!withThumb) return { h, ar: bw / bh };
+
     // Small thumbnail for the "used on" chooser
     const tS = Math.min(1, 56 / Math.max(bw, bh));
     const t = document.createElement('canvas');
@@ -8967,9 +9006,7 @@ body:has(.modal-backdrop:not(.hidden)) .toast-stack {
     tx.fillRect(0, 0, t.width, t.height);
     tx.drawImage(c, x0, y0, bw, bh, 0, 0, t.width, t.height);
 
-    const fp = { h, ar: bw / bh, w: img.naturalWidth, ht: img.naturalHeight, thumb: t.toDataURL('image/jpeg', 0.75) };
-    fingerprintCache.set(dataUrl, fp);
-    return fp;
+    return { h, ar: bw / bh, w: img.naturalWidth, ht: img.naturalHeight, thumb: t.toDataURL('image/jpeg', 0.75) };
   }
 
   function fingerprintDistance(a, b) {
@@ -9019,15 +9056,19 @@ body:has(.modal-backdrop:not(.hidden)) .toast-stack {
 
   // Models whose remembered logos look like this one, best first: [{ rule, dist, entry }]
   async function findModelsForLogo(dataUrl) {
-    const fp = await computeLogoFingerprint(dataUrl);
-    if (!fp) return [];
+    const fps = await computeRotatedFingerprints(dataUrl);
+    if (!fps.length) return [];
     const best = new Map();
     for (const e of logoLibrary) {
       const rule = appState.modelRules.find(r => r.id === e.ruleId)
         || appState.modelRules.find(r => normRuleName(r.name) === normRuleName(e.model));
       if (!rule) continue;
-      if (e.ar && (fp.ar / e.ar > 1.35 || e.ar / fp.ar > 1.35)) continue;
-      const dist = fingerprintDistance(e.h, fp.h);
+      let dist = Infinity;
+      for (const fp of fps) {
+        if (e.ar && (fp.ar / e.ar > 1.35 || e.ar / fp.ar > 1.35)) continue;
+        const d = fingerprintDistance(e.h, fp.h);
+        if (d < dist) dist = d;
+      }
       if (dist > LOGO_MATCH_MAX_DIST) continue;
       const prev = best.get(rule.id);
       if (!prev || dist < prev.dist || (dist === prev.dist && (e.t || 0) > (prev.entry.t || 0))) best.set(rule.id, { rule, dist, entry: e });
