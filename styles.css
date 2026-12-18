@@ -680,6 +680,65 @@ button, input, select, textarea {
   transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
+/* ART# chips: each typed code locks into a chip after Space / comma / Enter */
+.art-chip-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 3px 5px;
+  cursor: text;
+}
+.art-chip-box:focus-within {
+  border-color: var(--accent-blue);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+}
+.art-chips { display: contents; }
+.art-chip-input {
+  flex: 1 1 120px;
+  min-width: 120px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  padding: 2px 3px;
+  text-transform: uppercase;
+}
+.art-chip-input::placeholder { text-transform: none; }
+.art-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 3px 2px 8px;
+  border-radius: 999px;
+  background: #e0e7ff;
+  color: #1e3a8a;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.art-chip-meta { font-size: 10px; font-weight: 700; color: #4f46e5; }
+.art-chip.no-match { background: #fef3c7; color: #92400e; }
+.art-chip.no-match .art-chip-meta { color: #b45309; }
+.art-chip-remove {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 10px;
+  line-height: 16px;
+  padding: 0;
+  cursor: pointer;
+  opacity: 0.65;
+}
+.art-chip-remove:hover { background: rgba(0, 0, 0, 0.12); opacity: 1; }
+.art-chip.flash { animation: artChipFlash 0.7s ease; }
+@keyframes artChipFlash { 0%, 100% { transform: scale(1); } 40% { transform: scale(1.12); box-shadow: 0 0 0 3px rgba(234, 179, 8, 0.6); } }
+
 .field-input:focus, .field-select:focus, .field-textarea:focus {
   border-color: var(--accent-blue);
   box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
@@ -967,6 +1026,7 @@ button, input, select, textarea {
 }
 
 .cell-art {
+  text-transform: uppercase;
   font-size: 15px;
   font-weight: 600;
   text-align: center;

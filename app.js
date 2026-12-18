@@ -2100,6 +2100,7 @@
 
   function renderAll() {
     renderWorkbookTabsAndControls();
+    if (typeof renderBatchArtChips === 'function') renderBatchArtChips(); // gender/size follow the active Model Rule
     renderLiveExcelPaper();
     markUnsavedIfHasItems();
     scheduleAutosave();
@@ -2539,6 +2540,17 @@
     return structuralUiChanged;
   }
 
+  // ART# is always capitals: rewrite the box as you type, keeping the cursor in place
+  function forceUpperInput(el) {
+    const upper = String(el.value || '').toUpperCase();
+    if (el.value !== upper) {
+      const { selectionStart: a, selectionEnd: b } = el;
+      el.value = upper;
+      try { el.setSelectionRange(a, b); } catch (err) { /* not focused */ }
+    }
+    return upper;
+  }
+
   document.getElementById('liveExcelPaper').addEventListener('input', (e) => {
     const el = e.target;
     const field = el.dataset?.field;
@@ -2550,7 +2562,7 @@
     const rule = getRuleById(sh.modelRuleId);
 
     if (field === 'art') {
-      item.art = el.value.toUpperCase();
+      item.art = forceUpperInput(el);
       const gRule = matchGenderRuleByArt(rule, item.art);
       if (gRule) {
         item.gender = gRule.gender;
@@ -5055,17 +5067,138 @@
     showToast('Added SPP Sockliner row with Model Rule defaults', 'info');
   });
 
+  // ---- ART# chips: Space / comma / semicolon / Enter lock the typed code into a chip ----
+  // Slash-joined codes (P5743S9/711) stay one chip. Backspace on an empty box
+  // brings the last chip back as text; ✕ removes a chip.
+  var batchArtTokens = []; // var: renderAll() may run before this line during start-up
+  var ART_SPLIT_RE = /[,;\n\r\t ]+/;
+
+  function splitArtText(text) {
+    return String(text || '').split(ART_SPLIT_RE).map(s => s.trim().toUpperCase()).filter(Boolean);
+  }
+
+  function renderBatchArtChips(flashCode) {
+    const wrap = document.getElementById('batchArtChips');
+    const input = document.getElementById('batchArtInput');
+    if (!wrap || !input || !Array.isArray(batchArtTokens)) return;
+    const rule = getActiveSheetRule();
+    wrap.replaceChildren(...batchArtTokens.map((code, i) => {
+      const chip = document.createElement('span');
+      const hasRules = !!rule?.genderRules?.length;
+      const matched = !hasRules || artMatchesAnyPrefix(rule, code);
+      chip.className = 'art-chip' + (matched ? '' : ' no-match') + (code === flashCode ? ' flash' : '');
+      chip.dataset.code = code;
+      const label = document.createElement('span');
+      label.textContent = code;
+      chip.appendChild(label);
+      if (hasRules) {
+        const meta = document.createElement('span');
+        meta.className = 'art-chip-meta';
+        const g = matched ? matchGenderRuleByArt(rule, code) : null;
+        meta.textContent = g ? `${g.gender || ''} ${g.defaultSize || ''}`.trim() : '?';
+        chip.title = g ? `${code} → Gender ${g.gender || '-'} · Size ${g.defaultSize || '-'}` : `${code} matches no Gender Prefix in Model Rule "${rule.name}"`;
+        chip.appendChild(meta);
+      }
+      const x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'art-chip-remove';
+      x.title = `Remove ${code}`;
+      x.textContent = '✕';
+      x.addEventListener('click', (e) => {
+        e.stopPropagation();
+        batchArtTokens.splice(i, 1);
+        renderBatchArtChips();
+        input.focus();
+      });
+      chip.appendChild(x);
+      return chip;
+    }));
+    input.placeholder = batchArtTokens.length ? '' : 'e.g. G5743UX P5743S9/711 I5744A8 — space locks each code';
+  }
+
+  // Lock text into chips; returns true if anything was locked
+  function lockBatchArtText(text) {
+    const codes = splitArtText(text);
+    let flash = '';
+    for (const code of codes) {
+      if (batchArtTokens.includes(code)) flash = code; // already there: just highlight it
+      else batchArtTokens.push(code);
+    }
+    if (codes.length) renderBatchArtChips(flash);
+    return codes.length > 0;
+  }
+
+  function commitBatchArtInput() {
+    const input = document.getElementById('batchArtInput');
+    if (input.value.trim()) lockBatchArtText(input.value);
+    input.value = '';
+  }
+
+  function clearBatchArtChips() {
+    batchArtTokens = [];
+    document.getElementById('batchArtInput').value = '';
+    renderBatchArtChips();
+  }
+
+  (function setupBatchArtChips() {
+    const box = document.getElementById('batchArtChipBox');
+    const input = document.getElementById('batchArtInput');
+    if (!box || !input) return;
+    box.addEventListener('click', (e) => { if (e.target === box || e.target.id === 'batchArtChips') input.focus(); });
+    input.addEventListener('keydown', (e) => {
+      if (e.isComposing) return;
+      if (e.key === ' ' || e.key === ',' || e.key === ';') {
+        e.preventDefault();
+        commitBatchArtInput();
+      } else if (e.key === 'Backspace' && !input.value && batchArtTokens.length && input.selectionStart === 0) {
+        e.preventDefault();
+        input.value = batchArtTokens.pop(); // back to text so it can be corrected or deleted
+        renderBatchArtChips();
+      }
+    });
+    // Typed on a phone keyboard / pasted text: lock everything before the last separator
+    input.addEventListener('input', () => {
+      forceUpperInput(input);
+      if (!ART_SPLIT_RE.test(input.value)) return;
+      const parts = input.value.split(ART_SPLIT_RE);
+      const rest = parts.pop();
+      lockBatchArtText(parts.join(' '));
+      input.value = rest;
+    });
+    // Pasted list (e.g. a column copied from Excel): a text box would drop the line breaks and glue codes together
+    input.addEventListener('paste', (e) => {
+      const text = e.clipboardData?.getData('text/plain') || '';
+      if (!text || !ART_SPLIT_RE.test(text.trim())) return; // single code: normal paste
+      e.preventDefault();
+      lockBatchArtText(input.value + ' ' + text);
+      input.value = '';
+    });
+    // Lock leftover text when leaving the box. If a mouse/finger is pressed (e.g. on Generate),
+    // wait until it is released so the chip doesn't shift the button away mid-click.
+    let pointerDown = false, blurPending = false;
+    document.addEventListener('pointerdown', () => { pointerDown = true; }, true);
+    document.addEventListener('pointerup', () => setTimeout(() => {
+      pointerDown = false;
+      if (blurPending) {
+        blurPending = false;
+        if (document.activeElement !== input) commitBatchArtInput();
+      }
+    }, 0), true);
+    input.addEventListener('blur', () => {
+      if (pointerDown) blurPending = true;
+      else commitBatchArtInput();
+    });
+    renderBatchArtChips();
+  })();
+
   document.getElementById('generateBatchRowsBtn').addEventListener('click', () => {
     const sh = getActiveSheet();
     const rule = getActiveSheetRule();
     if (!sh || !rule) return;
 
-    const rawArts = document.getElementById('batchArtInput').value;
-    // Split by commas, semicolons, whitespace, or newlines while keeping slash-joined ART# (like P5743S9/711) intact!
-    const artTokens = rawArts
-      .split(/[,;\n\r\t ]+/)
-      .map(s => s.trim().toUpperCase())
-      .filter(Boolean);
+    commitBatchArtInput();
+    // Slash-joined ART# (like P5743S9/711) stays one code
+    const artTokens = [...batchArtTokens];
 
     if (!artTokens.length) {
       showToast('Enter at least one ART# code (e.g. G5743UX, P5743S9/711, I5744A8) or click "+ Add Full Gender Pack".', 'warning');
@@ -5093,7 +5226,7 @@
 
     const firstNewIdx = sh.items.length;
     sh.items.push(...generated);
-    document.getElementById('batchArtInput').value = '';
+    clearBatchArtChips();
     setStagedBatchLogo(null);
     renderAll();
     scrollToItemRow(firstNewIdx);

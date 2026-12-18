@@ -271,7 +271,10 @@
           <div class="form-grid-2">
             <div class="field-group">
               <label class="field-label" for="batchArtInput">ART# Code(s) — Auto-Detects Gender &amp; Size</label>
-              <input type="text" id="batchArtInput" class="field-input" placeholder="e.g. G5743UX, P5743S9/711, I5744A8" />
+              <div id="batchArtChipBox" class="field-input art-chip-box" title="Space, comma or Enter locks each ART# · Backspace or ✕ removes it">
+                <span id="batchArtChips" class="art-chips"></span>
+                <input type="text" id="batchArtInput" class="art-chip-input" autocomplete="off" spellcheck="false" placeholder="e.g. G5743UX P5743S9/711 I5744A8 — space locks each code" />
+              </div>
             </div>
             <div class="field-group">
               <label class="field-label" for="batchLogoColorInput">Logo / Graphic Colorway (Auto-Names Color Swatch)</label>
