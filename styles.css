@@ -180,6 +180,21 @@ button, input, select, textarea {
   border: 1px solid rgba(14, 165, 233, 0.32);
 }
 
+.status-pill-save {
+  background: rgba(148, 163, 184, 0.14);
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  cursor: help;
+  text-transform: none;
+  letter-spacing: 0.01em;
+}
+.status-pill-save.is-saving { color: #fde68a; border-color: rgba(250, 204, 21, 0.35); }
+.status-pill-save.is-error {
+  background: rgba(239, 68, 68, 0.2);
+  color: #fecaca;
+  border-color: rgba(239, 68, 68, 0.5);
+}
+
 .navbar-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1854,4 +1869,76 @@ button, input, select, textarea {
 .hl-swatch-dot.selected {
   border-color: #0f172a;
   box-shadow: 0 0 0 2px #ffffff, 0 0 0 3.5px #2563eb;
+}
+
+/* ---- Row checks: flagged rows, badge & banner ---- */
+.row-issue-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #f59e0b;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  font-family: var(--font-sans);
+  cursor: help;
+  box-shadow: 0 0 0 2px #fef3c7;
+}
+.spp-item-tbody.has-issues > tr:first-child > td:first-child {
+  background: #fffbeb;
+  box-shadow: inset 3px 0 0 #f59e0b;
+}
+.spp-item-tbody.row-flash > tr > td {
+  animation: rowFlash 1.6s ease;
+}
+@keyframes rowFlash {
+  0%, 60% { background-color: #fde68a; }
+  100% { background-color: transparent; }
+}
+.sheet-issues-banner {
+  margin: 0 18px 12px;
+  padding: 10px 14px;
+  border: 1px solid #fcd34d;
+  background: #fffbeb;
+  border-radius: 10px;
+  color: #78350f;
+  font-size: 12px;
+}
+.sheet-issues-banner .issues-title { font-weight: 700; margin-bottom: 4px; }
+.sheet-issues-banner ul { margin: 0; padding-left: 4px; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.sheet-issues-banner .issue-more { color: #92400e; font-style: italic; }
+.sheet-issues-banner .issue-jump {
+  border: 1px solid #f59e0b;
+  background: #ffffff;
+  color: #92400e;
+  font-weight: 700;
+  font-size: 11px;
+  border-radius: 6px;
+  padding: 0 6px;
+  margin-right: 4px;
+  cursor: pointer;
+  font-style: normal;
+}
+.sheet-issues-banner .issue-jump:hover { background: #fef3c7; }
+
+/* Toast with action (Undo) */
+.toast-msg.toast-has-action { display: flex; align-items: center; gap: 12px; }
+.toast-action-btn {
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 12px;
+  border-radius: 7px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+.toast-action-btn:hover { background: rgba(255, 255, 255, 0.25); }
+
+@media print {
+  .row-issue-badge, .sheet-issues-banner { display: none !important; }
 }

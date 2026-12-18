@@ -33,6 +33,7 @@
             <h1>SPP Sockliner Order Maker</h1>
             <span class="status-pill status-pill-emerald">100% Free &amp; Offline</span>
             <span class="status-pill status-pill-sky" id="workbookStatsPill">2 Sheets · 10 Items</span>
+            <span class="status-pill status-pill-save" id="autosaveStatusPill" role="status" aria-live="polite" title="Auto-saved in this browser on this computer only (not uploaded anywhere).">Auto-save on</span>
           </div>
           <p class="brand-subtitle">Surat Perintah Pekerjaan (SPP) Sockliner · Auto-formatting Cover &amp; Insert 3-Row Matrix + Customized Model Rules</p>
         </div>
@@ -101,6 +102,9 @@
         </button>
         <button type="button" id="duplicateSheetTabBtn" class="btn btn-light btn-sm" title="Duplicate active worksheet tab">
           <span>Duplicate Tab</span>
+        </button>
+        <button type="button" id="newWorkbookBtn" class="btn btn-light btn-sm" title="Start over with one empty sheet (you can undo right after)">
+          <span>New Workbook</span>
         </button>
       </div>
 
@@ -336,6 +340,8 @@
           </button>
         </div>
       </div>
+
+      <div id="sheetIssuesBanner" class="sheet-issues-banner hidden" role="status" aria-live="polite"></div>
 
       <div class="sheet-viewport">
         <div class="excel-paper" id="liveExcelPaper">
