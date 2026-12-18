@@ -1026,6 +1026,7 @@ button, input, select, textarea {
 }
 
 .cell-art {
+  text-transform: uppercase;
   font-size: 15px;
   font-weight: 600;
   text-align: center;

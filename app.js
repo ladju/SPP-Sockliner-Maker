@@ -2540,6 +2540,17 @@
     return structuralUiChanged;
   }
 
+  // ART# is always capitals: rewrite the box as you type, keeping the cursor in place
+  function forceUpperInput(el) {
+    const upper = String(el.value || '').toUpperCase();
+    if (el.value !== upper) {
+      const { selectionStart: a, selectionEnd: b } = el;
+      el.value = upper;
+      try { el.setSelectionRange(a, b); } catch (err) { /* not focused */ }
+    }
+    return upper;
+  }
+
   document.getElementById('liveExcelPaper').addEventListener('input', (e) => {
     const el = e.target;
     const field = el.dataset?.field;
@@ -2551,7 +2562,7 @@
     const rule = getRuleById(sh.modelRuleId);
 
     if (field === 'art') {
-      item.art = el.value.toUpperCase();
+      item.art = forceUpperInput(el);
       const gRule = matchGenderRuleByArt(rule, item.art);
       if (gRule) {
         item.gender = gRule.gender;
@@ -5147,6 +5158,7 @@
     });
     // Typed on a phone keyboard / pasted text: lock everything before the last separator
     input.addEventListener('input', () => {
+      forceUpperInput(input);
       if (!ART_SPLIT_RE.test(input.value)) return;
       const parts = input.value.split(ART_SPLIT_RE);
       const rest = parts.pop();
