@@ -1207,6 +1207,70 @@ button, input, select, textarea {
   display: block;
 }
 
+/* Stacked multi-color swatch: give each color bar room to stay readable */
+.pic-slot-color img.is-multi {
+  max-height: 104px;
+}
+
+.sw-colors-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sw-color-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.sw-color-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 6px;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #334155;
+  cursor: pointer;
+}
+
+.sw-color-chip .sw-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid rgba(15, 23, 42, 0.25);
+  flex: none;
+}
+
+.sw-color-chip .sw-chip-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 92px;
+}
+
+.sw-color-chip.is-active {
+  border-color: #2563eb;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.field-hint-inline {
+  font-weight: 400;
+  color: #94a3b8;
+}
+
+#batchSwatchPreviewImg.is-multi {
+  max-height: 96px;
+}
+
 .pic-slot-logo {
   min-height: 82px;
   flex: 1;
@@ -1762,7 +1826,7 @@ button, input, select, textarea {
 }
 
 .swatch-editor-popover {
-  width: 268px;
+  width: 288px;
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
@@ -1789,7 +1853,7 @@ button, input, select, textarea {
 
 .swatch-editor-preview img {
   width: 100%;
-  max-height: 40px;
+  max-height: 120px;
   object-fit: contain;
   display: block;
 }
@@ -2092,4 +2156,45 @@ button, input, select, textarea {
   .nav-spacer { display: none; }
   .workbook-file-box { width: 100%; }
   .workbook-file-box .filename-input { flex: 1; min-width: 0; width: 100%; }
+}
+
+/* ---- Model Rule from SPP Excel (preview) ---- */
+.modal-stack-top { z-index: 70; }
+.learn-foot-note { font-size: 11px; color: #64748b; max-width: 560px; }
+.learn-empty { color: #64748b; font-size: 13px; }
+.learn-card {
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.learn-card.is-off { opacity: 0.55; }
+.learn-card-skip { background: #f8fafc; }
+.learn-card-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; }
+.learn-include { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: #0f172a; padding-bottom: 7px; }
+.learn-name { display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; color: #64748b; letter-spacing: 0.04em; }
+.learn-name .field-input { width: 220px; text-transform: uppercase; }
+.learn-badge { font-size: 11px; font-weight: 700; border-radius: 999px; padding: 3px 10px; margin-bottom: 6px; }
+.learn-badge-new { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+.learn-badge-update { background: #e0f2fe; color: #075985; border: 1px solid #7dd3fc; }
+.learn-src { font-size: 11.5px; color: #64748b; padding-bottom: 7px; }
+.learn-sub { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b; margin-top: 2px; }
+.learn-same { font-size: 12px; color: #166534; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 6px 10px; }
+.learn-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+.learn-table th, .learn-table td { border: 1px solid #e2e8f0; padding: 4px 7px; text-align: left; vertical-align: top; }
+.learn-table thead th { background: #f1f5f9; font-size: 10.5px; color: #334155; }
+.learn-table tbody th { background: #f8fafc; width: 140px; color: #334155; font-weight: 700; }
+.learn-tpl { white-space: pre-line; font-family: var(--font-mono); font-size: 10.5px; color: #0f172a; }
+.learn-diff .learn-from { color: #b91c1c; text-decoration: line-through; text-decoration-color: rgba(185, 28, 28, 0.45); white-space: pre-line; }
+.learn-diff .learn-to { color: #166534; font-weight: 600; white-space: pre-line; }
+.learn-warn { margin: 0; padding: 6px 10px 6px 26px; font-size: 11.5px; color: #92400e; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; }
+
+/* While a modal is open, show toasts at the top so they don't cover its footer buttons */
+body:has(.modal-backdrop:not(.hidden)) .toast-stack {
+  bottom: auto;
+  top: 14px;
+  flex-direction: column-reverse;
 }

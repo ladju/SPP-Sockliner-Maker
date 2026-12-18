@@ -518,11 +518,14 @@
     while ((m = re.exec(upper)) !== null) {
       const cname = m[1].trim().replace(/^(?:COLOR|SPLASH|BORDER|LOGO)\s+/i, '');
       const code = m[2];
-      let hex = '#475569';
-      for (const [kw, h] of NAMED_SWATCH_HEX) {
-        if (cname.includes(kw)) {
-          hex = h;
-          break;
+      let hex = (window.lookupColoroByCode && window.lookupColoroByCode(code))?.hex
+        || (window.coloroCodeToHex && window.coloroCodeToHex(code)) || '#475569';
+      if (hex === '#475569') {
+        for (const [kw, h] of NAMED_SWATCH_HEX) {
+          if (cname.includes(kw)) {
+            hex = h;
+            break;
+          }
         }
       }
       if (!found.some(s => s.code === code && s.name === cname)) {
@@ -663,6 +666,132 @@
     }
 
     return canvas.toDataURL('image/png');
+  }
+
+  // ---- Multi-color sockliners ----
+  // "LOGO: SIGNAL PINK/152-64-30, SPLASH: VIOLET CRUSH/134-52-27" -> [{ label, name, code, hex, text }]
+  // Up to 4 colors. A "PART:" prefix is optional and only kept as a label.
+  const MAX_SWATCH_COLORS = 4;
+  const COLORWAY_SPLIT_RE = /[,;\n\r]+|\s+\+\s+|\s+AND\s+/i;
+  const COLOR_CODE_ONLY_RE = /^\s*(?:COLORO\s*(?:REF\s*#?)?:?\s*)?\d{3}-\d{2}-\d{2}\s*$/i;
+
+  function splitColorwayLabel(seg) {
+    const m = String(seg || '').match(/^([A-Za-z][A-Za-z0-9 &'.#()-]{0,30}?)\s*:\s*(.+)$/);
+    if (!m) return { label: '', body: String(seg || '').trim() };
+    const label = m[1].trim().toUpperCase();
+    const body = m[2].trim();
+    // "COLORO: 147-64-24" or "TEAM RED: 010-35-35" are a name/code, not a part label
+    if (/^COLORO\b|^REF\b|^CODE\b/.test(label) || COLOR_CODE_ONLY_RE.test(body)) {
+      return { label: '', body: String(seg).trim() };
+    }
+    return { label, body };
+  }
+
+  function parseColorwayList(rawInput) {
+    const raw = String(rawInput || '').trim();
+    if (!raw || raw.toUpperCase() === COLORWAY_TBD) return [];
+    return raw.split(COLORWAY_SPLIT_RE)
+      .map(seg => seg.trim())
+      .filter(Boolean)
+      .slice(0, MAX_SWATCH_COLORS)
+      .map(seg => {
+        const { label, body } = splitColorwayLabel(seg);
+        const cleanBody = body.replace(/\s*:\s*(\d{3}-\d{2}-\d{2})/, '/$1');
+        const p = parseLogoColorwayText(cleanBody);
+        return { label, name: p.name, code: p.code, hex: p.fallbackHex, text: body.toUpperCase() };
+      });
+  }
+
+  function colorwayEntryText(c) {
+    const core = c.code ? `${c.name}/${c.code}` : c.name;
+    return c.label ? `${c.label}: ${core}` : core;
+  }
+
+  function colorsToColorwayText(colors) {
+    return (colors || []).map(colorwayEntryText).join(', ');
+  }
+
+  // The colors a row's swatch shows (newer rows keep swatchMeta.colors; older rows only name/code/hex)
+  function swatchColorsOf(meta) {
+    if (Array.isArray(meta?.colors) && meta.colors.length) return meta.colors;
+    if (meta && (meta.name || meta.code)) return [{ label: '', name: meta.name || 'LOGO COLOR', code: meta.code || '', hex: meta.hex }];
+    return [];
+  }
+
+  function swatchColorCount(meta) {
+    return Math.max(1, swatchColorsOf(meta).length);
+  }
+
+  // One color -> the classic banner; 2-4 colors -> stacked Coloro bars, one per color, top to bottom
+  function generateColorSwatchDataUrl(colors) {
+    const list = (colors || []).filter(Boolean).slice(0, MAX_SWATCH_COLORS);
+    if (list.length <= 1) return generateColorSwatchBannerDataUrl(list[0] || {});
+
+    const W = 440, BAR = 80, GAP = 3;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = list.length * BAR + (list.length - 1) * GAP;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    list.forEach((c, i) => {
+      const y0 = i * (BAR + GAP);
+      const fillHex = normalizeHexColor(c.hex, '#334155');
+      ctx.fillStyle = fillHex;
+      ctx.fillRect(0, y0, W, BAR);
+      const r = parseInt(fillHex.slice(1, 3), 16);
+      const g = parseInt(fillHex.slice(3, 5), 16);
+      const b = parseInt(fillHex.slice(5, 7), 16);
+      const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+      if (lum > 0.88) {
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(1, y0 + 1, W - 2, BAR - 2);
+      }
+      ctx.fillStyle = lum > 0.76 ? '#0f172a' : '#ffffff';
+      ctx.textBaseline = 'alphabetic';
+
+      const label = String(c.label || '').trim().toUpperCase();
+      let labelW = 0;
+      if (label) {
+        ctx.font = '700 17px Arial, Helvetica, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(label, W - 12, y0 + 27);
+        labelW = ctx.measureText(label).width + 14;
+        ctx.textAlign = 'left';
+      }
+      ctx.textAlign = 'left';
+
+      const name = String(c.name || 'LOGO COLOR').trim().toUpperCase();
+      let nameFont = 27;
+      ctx.font = `800 ${nameFont}px Arial, Helvetica, sans-serif`;
+      while (nameFont > 15 && ctx.measureText(name).width > W - 24 - labelW) {
+        nameFont -= 2;
+        ctx.font = `800 ${nameFont}px Arial, Helvetica, sans-serif`;
+      }
+      const code = String(c.code || '').trim().toUpperCase();
+      if (code) {
+        ctx.fillText(name, 12, y0 + 32);
+        ctx.font = '800 19px Arial, Helvetica, sans-serif';
+        const prefix = 'COLORO: ';
+        ctx.fillText(prefix, 12, y0 + 68);
+        const pw = ctx.measureText(prefix).width;
+        ctx.font = '800 29px Arial, Helvetica, sans-serif';
+        ctx.fillText(code, 12 + pw + 2, y0 + 69);
+      } else {
+        ctx.fillText(name, 12, y0 + 50);
+      }
+    });
+    return canvas.toDataURL('image/png');
+  }
+
+  // Drop "LOGO:" from a colorway when the text right before it already says "LOGO:"
+  function dropRepeatedLabel(before, colorText) {
+    const m = String(colorText || '').match(/^([A-Z][A-Z0-9 &'.#()-]{0,30}?)\s*:\s*/i);
+    if (!m) return colorText;
+    const lbl = m[1].trim().toUpperCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`(?:^|[^A-Z])${lbl}\\s*:\\s*$`, 'i').test(String(before || '')) ? colorText.slice(m[0].length) : colorText;
   }
 
   // Automatically extract the dominant graphic/logo hex color from a pasted sockliner/logo image
@@ -836,15 +965,13 @@
       ctx.strokeStyle = '#cbd5e1';
       ctx.strokeRect(bx, by, bw, bh);
 
-      const isLight = sw.hex === '#f8fafc' || sw.hex === '#b8bdc4' || sw.hex === '#f8b98b';
-      ctx.fillStyle = isLight ? '#0f172a' : '#ffffff';
+      const hx = normalizeHexColor(sw.hex, '#475569');
+      const lum = (0.299 * parseInt(hx.slice(1, 3), 16) + 0.587 * parseInt(hx.slice(3, 5), 16) + 0.114 * parseInt(hx.slice(5, 7), 16)) / 255;
+      ctx.fillStyle = lum > 0.7 ? '#0f172a' : '#ffffff';
       ctx.font = 'bold 10.5px Arial, sans-serif';
       ctx.fillText(sw.name.slice(0, 22), bx + 8, by + 13);
       ctx.font = '10px monospace';
       ctx.fillText(`COLORO REF #: ${sw.code}`, bx + 8, by + 27);
-      ctx.textAlign = 'right';
-      ctx.fillText('(S)', bx + bw - 8, by + 15);
-      ctx.textAlign = 'left';
     });
 
     // Draw Sockliner Heel Contour Shape on Left
@@ -1070,13 +1197,19 @@
     const colorList = splitLogoColorList(colorText);
     const all1to4Text = colorList.join(', ');
 
+    // offset/str are the last two args of a replace callback: use them to avoid "LOGO: LOGO: ..."
+    const withLabelCheck = (text) => (...args) => {
+      const str = args[args.length - 1];
+      const offset = args[args.length - 2];
+      return dropRepeatedLabel(str.slice(0, offset), text);
+    };
     tpl = tpl
-      .replace(/\{\s*LOGO_COLOR(?:[\s_-]?1[\s_-]?4)\s*\}/gi, all1to4Text)
-      .replace(/\{\s*LOGO_COLOR[\s_-]?([1-4])\s*\}/gi, (_, n) => {
-        const idx = Math.max(0, Math.min(colorList.length - 1, Number(n) - 1));
-        return colorList[idx] || colorText;
+      .replace(/\{\s*LOGO_COLOR(?:[\s_-]?1[\s_-]?4)\s*\}/gi, withLabelCheck(all1to4Text))
+      .replace(/\{\s*LOGO_COLOR[\s_-]?([1-4])\s*\}/gi, (...args) => {
+        const idx = Math.max(0, Math.min(colorList.length - 1, Number(args[1]) - 1));
+        return withLabelCheck(colorList[idx] || colorText)(...args);
       })
-      .replace(/\{LOGO_COLOR\}/gi, colorText)
+      .replace(/\{LOGO_COLOR\}/gi, withLabelCheck(colorText))
       .replace(/\{PROCESS\}/gi, proc.toUpperCase());
 
     // Adapt process header smoothly if process was explicitly switched to Sublimation or Digital Print
@@ -1670,7 +1803,7 @@
                 <!-- 1st Picture: Color Swatch (Auto-generated or pasted, click Edit to customize Name / Coloro / Hex) -->
                 <div class="pic-slot-zone pic-slot-color" tabindex="0" data-pic-idx="${idx}" data-pic-slot="pictureColor" title="1st: Color Swatch — Click 'Edit' to customize Name/Coloro/Hex, or Ctrl+V / Drop image">
                   ${hasColorImg ? `
-                    <img src="${escHtml(item.pictureColor)}" alt="Color Swatch ${idx + 1}" />
+                    <img src="${escHtml(item.pictureColor)}" alt="Color Swatch ${idx + 1}"${swatchColorCount(item.swatchMeta) > 1 ? ' class="is-multi"' : ''} />
                     <button type="button" class="pic-slot-edit" data-edit-swatch="${idx}" title="Edit Color Name, Coloro Code &amp; Hex">Edit</button>
                     <button type="button" class="pic-slot-clear" data-clear-pic="${idx}" data-pic-slot="pictureColor" title="Remove Color Swatch">✕</button>
                   ` : `
@@ -2364,7 +2497,8 @@
     const cw = String(item?.logoColorInput || '').trim().toUpperCase();
     if (!cw || cw === COLORWAY_TBD || !item.coverRemark) return false;
     if (!String(item.coverRemark).toUpperCase().includes(COLORWAY_TBD)) return false;
-    item.coverRemark = String(item.coverRemark).split(COLORWAY_TBD).join(cw);
+    const parts = String(item.coverRemark).split(COLORWAY_TBD);
+    item.coverRemark = parts.reduce((acc, part, i) => (i === 0 ? part : acc + dropRepeatedLabel(acc, cw) + part), '');
     return true;
   }
 
@@ -2749,7 +2883,18 @@
         : null;
 
       let name, code, hex;
-      if (hasExplicitColorway) {
+      const typedColors = hasExplicitColorway ? parseColorwayList(item.logoColorInput) : [];
+      if (typedColors.length > 1) {
+        // Multi-color row: keep the typed (or edited) colors; one sampled hex cannot describe them all
+        const kept = swatchColorsOf(item.swatchMeta);
+        const colors = kept.length === typedColors.length ? kept : typedColors;
+        item.swatchMeta = { name: colors[0].name, code: colors[0].code, hex: colors[0].hex, colors: colors.map(c => ({ ...c })), autoGenerated: true };
+        item.pictureColor = generateColorSwatchDataUrl(colors);
+        fillTbdColorway(item);
+        renderLiveExcelPaper();
+        showToast(`${actionVerb} Logo on Row #${idx + 1} — kept its ${colors.length}-color swatch`, 'success');
+        return;
+      } else if (hasExplicitColorway) {
         const parsed = parseLogoColorwayText(item.logoColorInput, item.coverRemark);
         name = item.swatchMeta?.name || parsed.name;
         code = item.swatchMeta?.code !== undefined ? item.swatchMeta.code : parsed.code;
@@ -2766,7 +2911,7 @@
         hex = normalizeHexColor(detectedHex || item.swatchMeta?.hex || parsed.fallbackHex, parsed.fallbackHex);
       }
 
-      item.swatchMeta = { name, code, hex, autoGenerated: true };
+      item.swatchMeta = { name, code, hex, colors: [{ label: typedColors[0]?.label || '', name, code, hex }], autoGenerated: true };
       item.pictureColor = generateColorSwatchBannerDataUrl({ name, code, hex });
       fillTbdColorway(item);
       renderLiveExcelPaper();
@@ -3127,19 +3272,24 @@
         name: dc.name,
         code: dc.code,
         hex,
+        colors: [{ label: '', name: dc.name, code: dc.code, hex }],
         hasExplicitInput: false,
         hasStagedLogo: Boolean(stagedBatchArtwork.logoDataUrl)
       };
     }
+    const list = parseColorwayList(rawInput);
     const parsed = parseLogoColorwayText(rawInput || defaultColorway);
-    const hex = normalizeHexColor(
-      stagedBatchArtwork.manualHex || stagedBatchArtwork.detectedHex || parsed.fallbackHex,
-      parsed.fallbackHex
-    );
+    const first = list[0] || { label: '', name: parsed.name, code: parsed.code, hex: parsed.fallbackHex };
+    // A sampled / picked hex only describes one color, so it only applies to a single-color swatch
+    const hex = list.length > 1
+      ? normalizeHexColor(first.hex, parsed.fallbackHex)
+      : normalizeHexColor(stagedBatchArtwork.manualHex || stagedBatchArtwork.detectedHex || first.hex, first.hex);
+    const colors = list.length > 1 ? list : [{ ...first, hex }];
     return {
-      name: parsed.name,
-      code: parsed.code,
+      name: first.name,
+      code: first.code,
       hex,
+      colors,
       hasExplicitInput: Boolean(rawInput),
       hasStagedLogo: Boolean(stagedBatchArtwork.logoDataUrl)
     };
@@ -3160,7 +3310,8 @@
     const swEmpty = document.getElementById('batchSwatchEmptyHint');
     if (swImg) {
       if (hasRealColorway) {
-        swImg.src = stagedBatchArtwork.coloroCropDataUrl || generateColorSwatchBannerDataUrl(spec);
+        swImg.src = stagedBatchArtwork.coloroCropDataUrl || generateColorSwatchDataUrl(spec.colors);
+        swImg.classList.toggle('is-multi', !stagedBatchArtwork.coloroCropDataUrl && spec.colors.length > 1);
         swImg.classList.remove('hidden');
       } else {
         swImg.removeAttribute('src');
@@ -3306,7 +3457,7 @@
     const spec = getActiveStagedSwatchSpec(fallbackColorway);
     const shouldAttachAutoSwatch = Boolean(stagedBatchArtwork.coloroCropDataUrl) || spec.hasStagedLogo || spec.hasExplicitInput || Boolean(stagedBatchArtwork.manualHex);
     const swatchDataUrl = shouldAttachAutoSwatch
-      ? (stagedBatchArtwork.coloroCropDataUrl || generateColorSwatchBannerDataUrl(spec))
+      ? (stagedBatchArtwork.coloroCropDataUrl || generateColorSwatchDataUrl(spec.colors))
       : null;
 
     itemsList.forEach(it => {
@@ -3314,7 +3465,7 @@
         if (shouldAttachAutoSwatch) {
           it.swatchMeta = stagedBatchArtwork.coloroCropDataUrl
             ? { name: spec.name, code: spec.code, hex: spec.hex, croppedFromTechpack: true, customImage: true }
-            : { name: spec.name, code: spec.code, hex: spec.hex, autoGenerated: true };
+            : { name: spec.name, code: spec.code, hex: spec.hex, colors: spec.colors.map(c => ({ ...c })), autoGenerated: true };
           it.pictureColor = swatchDataUrl;
         }
         if (stagedBatchArtwork.logoDataUrl) {
@@ -3333,12 +3484,55 @@
 
   // ---- Inline Sheet Color Swatch Editor Popover ----
   let activeSwatchEditIdx = null;
+  // Colors being edited (1-4) and which one the Name / Code / Hex fields show
+  let swEditColors = [];
+  let swEditSel = 0;
+
+  // Copy the fields into the selected color
+  function readSwatchEditorFields() {
+    const c = swEditColors[swEditSel];
+    if (!c) return;
+    c.label = document.getElementById('swEditLabelInput').value.trim().toUpperCase().replace(/:+$/, '');
+    c.name = document.getElementById('swEditNameInput').value.trim().toUpperCase() || 'LOGO COLOR';
+    c.code = document.getElementById('swEditCodeInput').value.trim().toUpperCase();
+    c.hex = normalizeHexColor(document.getElementById('swEditHexText').value, document.getElementById('swEditHexColor').value);
+  }
+
+  function loadSwatchEditorFields() {
+    const c = swEditColors[swEditSel] || { label: '', name: '', code: '', hex: '#334155' };
+    const hex = normalizeHexColor(c.hex, '#334155');
+    document.getElementById('swEditLabelInput').value = c.label || '';
+    document.getElementById('swEditNameInput').value = c.name || '';
+    document.getElementById('swEditCodeInput').value = c.code || '';
+    document.getElementById('swEditHexColor').value = hex;
+    document.getElementById('swEditHexText').value = hex.toUpperCase();
+  }
+
+  function renderSwatchEditorColorList() {
+    const listEl = document.getElementById('swEditColorList');
+    if (!listEl) return;
+    const multi = swEditColors.length > 1;
+    listEl.innerHTML = multi ? swEditColors.map((c, i) => `
+      <button type="button" class="sw-color-chip${i === swEditSel ? ' is-active' : ''}" data-sw-color-idx="${i}" role="tab" aria-selected="${i === swEditSel}" title="${escHtml(colorwayEntryText(c))}">
+        <span class="sw-dot" style="background:${escHtml(normalizeHexColor(c.hex, '#334155'))}"></span>
+        <span class="sw-chip-text">${i + 1}. ${escHtml(c.label || c.name || 'COLOR')}</span>
+      </button>`).join('') : '<span class="field-hint-inline" style="font-size:10.5px;">One color. Add more for a multi-color sockliner.</span>';
+    document.getElementById('swEditRemoveColorBtn')?.classList.toggle('hidden', !multi);
+    const addBtn = document.getElementById('swEditAddColorBtn');
+    if (addBtn) addBtn.disabled = swEditColors.length >= MAX_SWATCH_COLORS;
+  }
 
   function updateSwatchPopoverPreview() {
-    const name = document.getElementById('swEditNameInput').value.trim().toUpperCase() || 'LOGO COLOR';
-    const code = document.getElementById('swEditCodeInput').value.trim().toUpperCase();
-    const hex = normalizeHexColor(document.getElementById('swEditHexText').value, document.getElementById('swEditHexColor').value);
-    document.getElementById('swEditPreviewImg').src = generateColorSwatchBannerDataUrl({ name, code, hex });
+    readSwatchEditorFields();
+    const img = document.getElementById('swEditPreviewImg');
+    img.src = generateColorSwatchDataUrl(swEditColors);
+    // keep chip dots / names in sync without stealing focus
+    document.querySelectorAll('#swEditColorList .sw-color-chip').forEach(chip => {
+      const c = swEditColors[Number(chip.dataset.swColorIdx)];
+      if (!c) return;
+      chip.querySelector('.sw-dot').style.background = normalizeHexColor(c.hex, '#334155');
+      chip.querySelector('.sw-chip-text').textContent = `${Number(chip.dataset.swColorIdx) + 1}. ${c.label || c.name || 'COLOR'}`;
+    });
   }
 
   function closeSwatchEditorPopover() {
@@ -3354,20 +3548,24 @@
     closeSupplierPopover();
     activeSwatchEditIdx = idx;
 
-    const parsed = parseLogoColorwayText(item.logoColorInput, item.coverRemark);
-    const initName = item.swatchMeta?.name || parsed.name;
-    const initCode = item.swatchMeta?.code !== undefined ? item.swatchMeta.code : parsed.code;
-    const initHex = normalizeHexColor(item.swatchMeta?.hex || parsed.fallbackHex, parsed.fallbackHex);
-
+    const typed = parseColorwayList(item.logoColorInput);
+    if (Array.isArray(item.swatchMeta?.colors) && item.swatchMeta.colors.length) {
+      swEditColors = item.swatchMeta.colors.map(c => ({ label: c.label || '', name: c.name, code: c.code || '', hex: c.hex }));
+    } else if (typed.length > 1) {
+      swEditColors = typed.map(c => ({ label: c.label, name: c.name, code: c.code, hex: c.hex }));
+    } else {
+      const parsed = parseLogoColorwayText(item.logoColorInput, item.coverRemark);
+      swEditColors = [{
+        label: typed[0]?.label || '',
+        name: item.swatchMeta?.name || parsed.name,
+        code: item.swatchMeta?.code !== undefined ? item.swatchMeta.code : parsed.code,
+        hex: normalizeHexColor(item.swatchMeta?.hex || parsed.fallbackHex, parsed.fallbackHex)
+      }];
+    }
+    swEditSel = 0;
     const nameInp = document.getElementById('swEditNameInput');
-    const codeInp = document.getElementById('swEditCodeInput');
-    const hexCol = document.getElementById('swEditHexColor');
-    const hexTxt = document.getElementById('swEditHexText');
-
-    nameInp.value = initName;
-    codeInp.value = initCode;
-    hexCol.value = initHex;
-    hexTxt.value = initHex.toUpperCase();
+    loadSwatchEditorFields();
+    renderSwatchEditorColorList();
     updateSwatchPopoverPreview();
 
     const pop = document.getElementById('swatchEditorPopover');
@@ -3392,6 +3590,40 @@
     const codeInp = document.getElementById('swEditCodeInput');
     const hexCol = document.getElementById('swEditHexColor');
     const hexTxt = document.getElementById('swEditHexText');
+
+    const labelInp = document.getElementById('swEditLabelInput');
+    labelInp.addEventListener('input', updateSwatchPopoverPreview);
+
+    document.getElementById('swEditColorList').addEventListener('click', (e) => {
+      const chip = e.target.closest('[data-sw-color-idx]');
+      if (!chip) return;
+      readSwatchEditorFields();
+      swEditSel = Number(chip.dataset.swColorIdx);
+      loadSwatchEditorFields();
+      renderSwatchEditorColorList();
+      updateSwatchPopoverPreview();
+      nameInp.focus();
+    });
+
+    document.getElementById('swEditAddColorBtn').addEventListener('click', () => {
+      if (swEditColors.length >= MAX_SWATCH_COLORS) return;
+      readSwatchEditorFields();
+      swEditColors.push({ label: '', name: '', code: '', hex: '#94a3b8' });
+      swEditSel = swEditColors.length - 1;
+      loadSwatchEditorFields();
+      renderSwatchEditorColorList();
+      updateSwatchPopoverPreview();
+      nameInp.focus();
+    });
+
+    document.getElementById('swEditRemoveColorBtn').addEventListener('click', () => {
+      if (swEditColors.length <= 1) return;
+      swEditColors.splice(swEditSel, 1);
+      swEditSel = Math.max(0, Math.min(swEditSel, swEditColors.length - 1));
+      loadSwatchEditorFields();
+      renderSwatchEditorColorList();
+      updateSwatchPopoverPreview();
+    });
 
     nameInp.addEventListener('input', () => {
       const hit = window.lookupColoroByName ? window.lookupColoroByName(nameInp.value) : null;
@@ -3453,21 +3685,23 @@
         closeSwatchEditorPopover();
         return;
       }
-      const name = nameInp.value.trim().toUpperCase() || 'LOGO COLOR';
-      const code = codeInp.value.trim().toUpperCase();
-      const hex = normalizeHexColor(hexTxt.value, hexCol.value);
-      item.swatchMeta = { name, code, hex, autoGenerated: true };
-      item.logoColorInput = code ? `${name}/${code}` : name;
-      item.pictureColor = generateColorSwatchBannerDataUrl({ name, code, hex });
+      readSwatchEditorFields();
+      const colors = swEditColors.map(c => ({ ...c }));
+      const { name, code, hex } = colors[0];
+      item.swatchMeta = { name, code, hex, colors, autoGenerated: true };
+      item.logoColorInput = colorsToColorwayText(colors);
+      item.pictureColor = generateColorSwatchDataUrl(colors);
       fillTbdColorway(item);
       const savedRow = activeSwatchEditIdx + 1;
       closeSwatchEditorPopover();
       renderLiveExcelPaper();
-      showToast(`Updated Color Swatch on Row #${savedRow} (${name} · ${hex.toUpperCase()})`, 'success');
+      showToast(colors.length > 1
+        ? `Updated ${colors.length}-color swatch on Row #${savedRow}`
+        : `Updated Color Swatch on Row #${savedRow} (${name} · ${hex.toUpperCase()})`, 'success');
     });
 
     document.addEventListener('click', (e) => {
-      if (!pop.classList.contains('hidden') && !pop.contains(e.target) && !e.target.closest('[data-edit-swatch]')) {
+      if (!pop.classList.contains('hidden') && e.target.isConnected && !pop.contains(e.target) && !e.target.closest('[data-edit-swatch]')) {
         closeSwatchEditorPopover();
       }
     });
@@ -3899,12 +4133,14 @@
       const buf = await file.arrayBuffer();
       const sheets = await window.importSppXlsxBuffer(buf);
       // Link each imported sheet to best matching Model Rule
+      const unmatchedSheets = [];
       sheets.forEach(sh => {
-        const match = appState.modelRules.find(r =>
+        const exact = appState.modelRules.find(r =>
           r.name.toUpperCase() === (sh.header.model || sh.name).toUpperCase() ||
           sh.name.toUpperCase().includes(r.name.toUpperCase())
-        ) || appState.modelRules[0];
-        sh.modelRuleId = match.id;
+        );
+        if (!exact && sh.items.length) unmatchedSheets.push(sh);
+        sh.modelRuleId = (exact || appState.modelRules[0]).id;
       });
       const hadItems = countAllItems() > 0;
       if (hadItems && !window.confirm(`Importing "${file.name}" replaces the ${countAllItems()} row(s) currently open. Continue?`)) return;
@@ -3919,6 +4155,14 @@
       const importMsg = `Imported "${file.name}" (${sheets.length} sheet(s), ${total} items)!`;
       if (undoSnap) offerUndo(importMsg, undoSnap, 'success');
       else showToast(importMsg, 'success');
+      if (unmatchedSheets.length) {
+        const names = unmatchedSheets.map(sh => `"${sh.header.model || sh.name}"`).join(', ');
+        showToast(`No Model Rule for ${names} — those rows use "${appState.modelRules[0].name}" rules for now.`, 'warning', {
+          actionLabel: 'Make Rule',
+          duration: 12000,
+          onAction: () => openLearnRuleModal(unmatchedSheets, file.name, unmatchedSheets)
+        });
+      }
     } catch (err) {
       console.error('XLSX import failed:', err);
       showToast('Could not import .xlsx: ' + err.message, 'error');
@@ -4393,6 +4637,410 @@
   ['ruleCoverDescInput', 'ruleCoverSupplierInput', 'ruleInsertDescInput', 'ruleInsertSupplierInput'].forEach(id => {
     document.getElementById(id).addEventListener('input', syncRuleModalMaterialDropdowns);
   });
+
+
+  // --------------------------------------------------------------------------
+  // 8B. LEARN / UPDATE A MODEL RULE FROM AN EXISTING SPP EXCEL FILE
+  // --------------------------------------------------------------------------
+  function normRuleName(n) {
+    return String(n || '').trim().toUpperCase().replace(/\s+/g, ' ');
+  }
+
+  // Most frequent non-empty value (ties -> first seen)
+  function modeOf(values) {
+    const counts = new Map();
+    values.forEach(v => {
+      const k = String(v ?? '').trim();
+      if (k) counts.set(k, (counts.get(k) || 0) + 1);
+    });
+    let best = '', bestN = 0;
+    counts.forEach((n, k) => { if (n > bestN) { best = k; bestN = n; } });
+    return best;
+  }
+  function distinctCount(values) {
+    return new Set(values.map(v => String(v ?? '').trim()).filter(Boolean)).size;
+  }
+
+  // "SIGNAL PINK/152-64-30" style Coloro colorways inside a remark
+  const LEARN_COLORWAY_RE = /([A-Z][A-Z .'&-]*[A-Z])\s*\/\s*(\d{3}-\d{2}-\d{2})/g;
+
+  // Turn a real remark into a template: 1 colorway -> {LOGO_COLOR}, several -> {LOGO_COLOR_1..4}
+  function remarkToTemplate(remark) {
+    let text = String(remark || '').split(COLORWAY_TBD).join('{LOGO_COLOR}');
+    const found = [...text.matchAll(LEARN_COLORWAY_RE)];
+    if (found.length === 1) {
+      text = text.replace(LEARN_COLORWAY_RE, '{LOGO_COLOR}');
+    } else if (found.length > 1) {
+      let n = 0;
+      text = text.replace(LEARN_COLORWAY_RE, () => `{LOGO_COLOR_${Math.min(++n, 4)}}`);
+    }
+    return text;
+  }
+
+  // ART# prefixes like G574 / GS574 (+ bare gender letter fallback, like the built-in rules)
+  function learnPrefixes(arts, gender, modelDigits) {
+    const counts = new Map();
+    arts.forEach(raw => {
+      const art = String(raw || '').toUpperCase().replace(/\s+/g, '');
+      if (!art) return;
+      let pref = '';
+      if (modelDigits) {
+        const i = art.indexOf(modelDigits);
+        if (i > 0 && i <= 4 && /^[A-Z]+$/.test(art.slice(0, i))) pref = art.slice(0, i + modelDigits.length);
+      }
+      if (!pref) {
+        const m = art.match(/^([A-Z]{1,4})(\d{3})/);
+        if (m) pref = m[1] + m[2];
+      }
+      if (pref) counts.set(pref, (counts.get(pref) || 0) + 1);
+    });
+    const list = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(e => e[0]).slice(0, 5);
+    if (/^[A-Z]$/.test(gender) && arts.some(a => String(a || '').toUpperCase().startsWith(gender)) && !list.includes(gender)) {
+      list.push(gender);
+    }
+    return list;
+  }
+
+  function slashSegments(art) {
+    return Math.max(1, String(art || '').split('/').map(s => s.trim()).filter(Boolean).length);
+  }
+
+  // Build a Model Rule (same shape as the built-in ones) from one imported SPP sheet
+  function learnRuleFromSheet(sheet) {
+    const warnings = [];
+    const allItems = (sheet.items || []).filter(it => String(it.art || '').trim() || String(it.coverDesc || '').trim());
+    const items = allItems.filter(it => String(it.gender || '').trim());
+    const noGender = allItems.length - items.length;
+    if (noGender) warnings.push(`${noGender} row(s) without GENDER were skipped.`);
+    if (!items.length) return { rule: null, rowCount: allItems.length, warnings: warnings.concat('No rows with a GENDER found on this sheet.') };
+
+    const name = normRuleName(sheet.header?.model || sheet.name) || 'NEW MODEL';
+    const modelDigits = (name.match(/\d{3,4}/) || [''])[0];
+    const firstWord = (name.match(/^[A-Z][A-Z/&-]*/) || [''])[0];
+
+    const pick = (field, label) => {
+      const vals = items.map(it => it[field]);
+      if (distinctCount(vals) > 1) warnings.push(`Different ${label} values in the file — used the most common one.`);
+      return modeOf(vals);
+    };
+
+    // Quantity rule: do slash-joined ART#s (P5743S9/711) multiply the base qty?
+    const baseByGender = new Map();
+    let multiplyVotes = 0, flatVotes = 0;
+    const genders = [...new Set(items.map(it => String(it.gender).trim().toUpperCase()))];
+    genders.forEach(g => {
+      const gi = items.filter(it => String(it.gender).trim().toUpperCase() === g);
+      const plain = gi.filter(it => slashSegments(it.art) === 1).map(it => Number(it.qty)).filter(q => q > 0);
+      let base = Number(modeOf(plain.map(String))) || 0;
+      if (!base) base = Number(modeOf(gi.map(it => String(Math.round((Number(it.qty) || 0) / slashSegments(it.art)))))) || 12;
+      baseByGender.set(g, base);
+      gi.filter(it => slashSegments(it.art) > 1).forEach(it => {
+        const q = Number(it.qty) || 0;
+        if (q === base * slashSegments(it.art)) multiplyVotes++;
+        else if (q === base) flatVotes++;
+      });
+    });
+
+    // Picture merging (Column R): which genders share one merged picture box
+    const groups = [];
+    items.forEach((it, i) => {
+      if (i > 0 && it.mergePicWithAbove && groups.length) groups[groups.length - 1].push(it);
+      else groups.push([it]);
+    });
+    const big = groups.filter(g => g.length >= 3).length;
+    const pairs = groups.filter(g => g.length === 2).length;
+    const picGroupMode = big && big >= pairs ? 'merge_all' : (pairs ? 'gp_sep_i' : 'individual');
+
+    const genderRules = genders.map(g => {
+      const gi = items.filter(it => String(it.gender).trim().toUpperCase() === g);
+      const tpls = gi.map(it => remarkToTemplate(it.coverRemark));
+      if (distinctCount(tpls) > 1) warnings.push(`Gender ${g}: rows have different cover remarks — used the most common one.`);
+      return {
+        gender: g,
+        prefixes: learnPrefixes(gi.map(it => it.art), g, modelDigits),
+        defaultSize: modeOf(gi.map(it => String(it.size || '').toUpperCase())) || '4M',
+        process: modeOf(gi.map(it => it.process)) || 'Screen Print',
+        thickness: modeOf(gi.map(it => it.thickness)) || '4mm',
+        baseQty: baseByGender.get(g) || 12,
+        coverRemarkTpl: modeOf(tpls),
+        insertRemarkTpl: modeOf(gi.map(it => it.insertRemark))
+      };
+    });
+
+    const rule = {
+      name,
+      projectType: firstWord && firstWord !== modelDigits ? firstWord : 'CUSTOM',
+      defaultProcess: modeOf(items.map(it => it.process)) || 'Screen Print',
+      sheetTab: normRuleName(sheet.name || name).slice(0, 31),
+      coverDesc: pick('coverDesc', 'Sockliner Cover'),
+      coverColor: pick('coverColor', 'Cover Color') || 'NO DYE',
+      coverSupplier: pick('coverSupplier', 'Cover Supplier').toUpperCase(),
+      insertDesc: pick('insertDesc', 'Insert'),
+      insertColor: pick('insertColor', 'Insert Color'),
+      insertSupplier: pick('insertSupplier', 'Insert Supplier').toUpperCase(),
+      picGroupMode,
+      multiplySlashQty: !(flatVotes > multiplyVotes),
+      genderRules
+    };
+    return { rule, rowCount: allItems.length, warnings: [...new Set(warnings)] };
+  }
+
+  const LEARN_TOP_FIELDS = [
+    ['coverDesc', 'Sockliner Cover'], ['coverColor', 'Cover Color'], ['coverSupplier', 'Cover Supplier'],
+    ['insertDesc', 'Insert'], ['insertColor', 'Insert Color'], ['insertSupplier', 'Insert Supplier'],
+    ['defaultProcess', 'Default Process'], ['picGroupMode', 'Picture Merging'], ['multiplySlashQty', 'Slash ART# multiplies QTY']
+  ];
+  const LEARN_GENDER_FIELDS = [
+    ['prefixes', 'Prefixes'], ['defaultSize', 'Size'], ['thickness', 'Thickness'], ['baseQty', 'Base QTY'],
+    ['process', 'Process'], ['coverRemarkTpl', 'Cover Remark'], ['insertRemarkTpl', 'Insert Remark']
+  ];
+  const PIC_MODE_LABELS = { gp_sep_i: 'G + P merged, I separate', merge_all: 'All genders merged', individual: 'One picture per row' };
+
+  // Update keeps the rule's id, name, project type and tab name; gender groups missing from the file are kept
+  function mergeLearnedIntoExisting(existing, learned) {
+    const out = deepClone(existing);
+    LEARN_TOP_FIELDS.forEach(([k]) => {
+      if (learned[k] !== undefined && learned[k] !== '' && !sameLearnVal(out[k], learned[k])) out[k] = learned[k];
+    });
+    learned.genderRules.forEach(lg => {
+      const eg = out.genderRules.find(g => g.gender === lg.gender);
+      if (!eg) { out.genderRules.push(deepClone(lg)); return; }
+      eg.prefixes = [...new Set([...(eg.prefixes || []), ...lg.prefixes])];
+      ['defaultSize', 'thickness', 'baseQty', 'process', 'coverRemarkTpl', 'insertRemarkTpl'].forEach(k => {
+        if (lg[k] !== undefined && lg[k] !== '' && !sameLearnVal(eg[k], lg[k])) eg[k] = lg[k];
+      });
+    });
+    return out;
+  }
+
+  // Values equal apart from spacing (e.g. a trailing space) count as unchanged
+  function sameLearnVal(a, b) {
+    const norm = (v) => Array.isArray(v) ? v.map(x => String(x).trim()).join(',') : String(v ?? '').replace(/\s+/g, ' ').trim();
+    return norm(a) === norm(b);
+  }
+
+  function fmtLearnVal(k, v) {
+    if (k === 'picGroupMode') return PIC_MODE_LABELS[v] || v;
+    if (k === 'multiplySlashQty') return v ? 'Yes' : 'No';
+    if (Array.isArray(v)) return v.join(', ');
+    return String(v ?? '');
+  }
+
+  function diffRules(before, after) {
+    const rows = [];
+    LEARN_TOP_FIELDS.forEach(([k, label]) => {
+      if (!sameLearnVal(before[k], after[k])) rows.push({ label, from: fmtLearnVal(k, before[k]), to: fmtLearnVal(k, after[k]) });
+    });
+    after.genderRules.forEach(ag => {
+      const bg = before.genderRules.find(g => g.gender === ag.gender);
+      if (!bg) { rows.push({ label: `Gender ${ag.gender}`, from: '—', to: 'new gender group' }); return; }
+      LEARN_GENDER_FIELDS.forEach(([k, label]) => {
+        if (!sameLearnVal(bg[k], ag[k])) rows.push({ label: `${ag.gender} · ${label}`, from: fmtLearnVal(k, bg[k]), to: fmtLearnVal(k, ag[k]) });
+      });
+    });
+    return rows;
+  }
+
+  let learnCandidates = [];
+
+  function renderLearnRuleModal() {
+    const body = document.getElementById('learnRuleBody');
+    const applyBtn = document.getElementById('applyLearnRuleBtn');
+    if (!body) return;
+    if (!learnCandidates.length) {
+      body.innerHTML = '<p class="learn-empty">No SPP sheets with rows were found in this file.</p>';
+      applyBtn.disabled = true;
+      return;
+    }
+    body.innerHTML = learnCandidates.map((c, ci) => {
+      if (!c.rule) {
+        return `<div class="learn-card learn-card-skip"><div class="learn-card-head"><strong>Sheet "${escHtml(c.sheetName)}"</strong> — skipped</div>
+          <ul class="learn-warn">${c.warnings.map(w => `<li>${escHtml(w)}</li>`).join('')}</ul></div>`;
+      }
+      const name = normRuleName(c.name);
+      const existing = appState.modelRules.find(r => normRuleName(r.name) === name);
+      const after = existing ? mergeLearnedIntoExisting(existing, c.rule) : c.rule;
+      const diff = existing ? diffRules(existing, after) : [];
+      const badge = existing
+        ? `<span class="learn-badge learn-badge-update">Update existing rule</span>`
+        : `<span class="learn-badge learn-badge-new">New rule</span>`;
+      const diffHtml = existing
+        ? (diff.length
+          ? `<div class="learn-sub">What changes in "${escHtml(existing.name)}" (${diff.length})</div>
+             <table class="learn-table learn-diff"><thead><tr><th>Field</th><th>Now</th><th>From this file</th></tr></thead><tbody>
+             ${diff.map(d => `<tr><td>${escHtml(d.label)}</td><td class="learn-from">${escHtml(d.from) || '<em>empty</em>'}</td><td class="learn-to">${escHtml(d.to) || '<em>empty</em>'}</td></tr>`).join('')}
+             </tbody></table>`
+          : `<div class="learn-same">✓ "${escHtml(existing.name)}" already matches this file — nothing to change.</div>`)
+        : '';
+      const r = after;
+      return `
+        <div class="learn-card${c.include ? '' : ' is-off'}">
+          <div class="learn-card-head">
+            <label class="learn-include"><input type="checkbox" data-learn-include="${ci}" ${c.include ? 'checked' : ''} /> Use</label>
+            <label class="learn-name">Model name
+              <input type="text" class="field-input" data-learn-name="${ci}" value="${escHtml(c.name)}" maxlength="60" />
+            </label>
+            ${badge}
+            <span class="learn-src">From sheet "${escHtml(c.sheetName)}" · ${c.rowCount} row${c.rowCount !== 1 ? 's' : ''}</span>
+          </div>
+          ${diffHtml}
+          <div class="learn-sub">${existing ? 'Rule after update' : 'Rule that will be created'}</div>
+          <table class="learn-table">
+            <tbody>
+              <tr><th>Cover</th><td>${escHtml(r.coverDesc)} · <b>${escHtml(r.coverSupplier)}</b> · ${escHtml(r.coverColor)}</td></tr>
+              <tr><th>Insert</th><td>${escHtml(r.insertDesc)} · <b>${escHtml(r.insertSupplier)}</b> · ${escHtml(r.insertColor)}</td></tr>
+              <tr><th>Process / pictures</th><td>${escHtml(r.defaultProcess)} · ${escHtml(PIC_MODE_LABELS[r.picGroupMode] || r.picGroupMode)} · Slash ART# multiplies QTY: ${r.multiplySlashQty ? 'Yes' : 'No'}</td></tr>
+            </tbody>
+          </table>
+          <table class="learn-table learn-genders">
+            <thead><tr><th>Gender</th><th>Prefixes</th><th>Size</th><th>Thick.</th><th>Base QTY</th><th>Process</th><th>Cover remark template</th><th>Insert remark</th></tr></thead>
+            <tbody>
+              ${r.genderRules.map(g => `<tr>
+                <td><b>${escHtml(g.gender)}</b></td><td>${escHtml((g.prefixes || []).join(', '))}</td><td>${escHtml(g.defaultSize)}</td>
+                <td>${escHtml(g.thickness)}</td><td>${escHtml(g.baseQty)}</td><td>${escHtml(g.process)}</td>
+                <td class="learn-tpl">${escHtml(g.coverRemarkTpl)}</td><td class="learn-tpl">${escHtml(g.insertRemarkTpl)}</td></tr>`).join('')}
+            </tbody>
+          </table>
+          ${c.warnings.length ? `<ul class="learn-warn">${c.warnings.map(w => `<li>${escHtml(w)}</li>`).join('')}</ul>` : ''}
+        </div>`;
+    }).join('');
+    const n = learnCandidates.filter(c => c.rule && c.include && normRuleName(c.name)).length;
+    applyBtn.disabled = n === 0;
+    applyBtn.textContent = n === 1 ? 'Apply 1 Model Rule' : `Apply ${n} Model Rules`;
+  }
+
+  // sheets: imported sheet objects; linkSheets: open workbook sheets to point at the new rules
+  function openLearnRuleModal(sheets, fileName, linkSheets = []) {
+    learnCandidates = (sheets || []).map(sh => {
+      const res = learnRuleFromSheet(sh);
+      return {
+        sheetName: sh.name,
+        sheetRef: linkSheets.includes(sh) ? sh : null,
+        name: res.rule ? res.rule.name : '',
+        include: Boolean(res.rule),
+        rule: res.rule,
+        rowCount: res.rowCount,
+        warnings: res.warnings
+      };
+    });
+    document.getElementById('learnRuleModalSub').textContent =
+      `From "${fileName}". Check what will be created or changed — nothing is saved until you click Apply.`;
+    renderLearnRuleModal();
+    document.getElementById('learnRuleModal').classList.remove('hidden');
+  }
+
+  function closeLearnRuleModal() {
+    document.getElementById('learnRuleModal').classList.add('hidden');
+    learnCandidates = [];
+  }
+
+  async function handleLearnRuleXlsxFile(file) {
+    if (!file) return;
+    try {
+      const sheets = await window.importSppXlsxBuffer(await file.arrayBuffer());
+      openLearnRuleModal(sheets, file.name, []);
+    } catch (err) {
+      console.error('Learn rule from xlsx failed:', err);
+      showToast('Could not read that SPP Excel: ' + err.message, 'error');
+    }
+  }
+
+  function registerLearnedMaterials(rule) {
+    const covSup = rule.coverSupplier ? ensureSupplierRegistered(rule.coverSupplier) : '';
+    const insSup = rule.insertSupplier ? ensureSupplierRegistered(rule.insertSupplier) : '';
+    if (rule.coverDesc && !findMatchingPreset(appState.coverPresets, rule.coverDesc, covSup)) {
+      appState.coverPresets.push({ id: 'cov_xl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), description: rule.coverDesc, color: rule.coverColor || 'NO DYE', supplier: covSup || 'LONG JOHN (IDN)', isBuiltIn: false });
+      saveStoredJson(STORAGE_KEYS.COVER_PRESETS, appState.coverPresets);
+    }
+    if (rule.insertDesc && !findMatchingPreset(appState.insertPresets, rule.insertDesc, insSup)) {
+      appState.insertPresets.push({ id: 'ins_xl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), description: rule.insertDesc, color: rule.insertColor || '', supplier: insSup || 'CBMJ', isBuiltIn: false });
+      saveStoredJson(STORAGE_KEYS.INSERT_PRESETS, appState.insertPresets);
+    }
+  }
+
+  function applyLearnedRules() {
+    const chosen = learnCandidates.filter(c => c.rule && c.include && normRuleName(c.name));
+    if (!chosen.length) return;
+    const before = {
+      modelRules: deepClone(appState.modelRules),
+      coverPresets: deepClone(appState.coverPresets),
+      insertPresets: deepClone(appState.insertPresets),
+      suppliers: deepClone(appState.suppliers),
+      sheetRules: appState.sheets.map(sh => [sh, sh.modelRuleId])
+    };
+    let created = 0, updated = 0, firstId = null;
+    chosen.forEach((c, i) => {
+      const name = normRuleName(c.name);
+      const learned = { ...deepClone(c.rule), name };
+      const idx = appState.modelRules.findIndex(r => normRuleName(r.name) === name);
+      let rule;
+      if (idx >= 0) {
+        rule = mergeLearnedIntoExisting(appState.modelRules[idx], learned);
+        appState.modelRules[idx] = rule;
+        updated++;
+      } else {
+        rule = { ...learned, id: `rule_xl_${Date.now()}_${i}` };
+        appState.modelRules.push(rule);
+        created++;
+      }
+      registerLearnedMaterials(rule);
+      if (c.sheetRef && appState.sheets.includes(c.sheetRef)) c.sheetRef.modelRuleId = rule.id;
+      if (!firstId) firstId = rule.id;
+    });
+    appState.modelRules = sanitizeModelRules(appState.modelRules);
+    saveStoredJson(STORAGE_KEYS.MODEL_RULES, appState.modelRules);
+    closeLearnRuleModal();
+    if (!document.getElementById('modelRulesModal').classList.contains('hidden')) {
+      appState.editingRuleId = firstId;
+      populateModelRulesModal();
+    }
+    renderAll();
+    const parts = [];
+    if (created) parts.push(`created ${created}`);
+    if (updated) parts.push(`updated ${updated}`);
+    showToast(`Model Rules from Excel: ${parts.join(', ')}.`, 'success', {
+      actionLabel: 'Undo',
+      onAction: () => {
+        appState.modelRules = before.modelRules;
+        appState.coverPresets = before.coverPresets;
+        appState.insertPresets = before.insertPresets;
+        appState.suppliers = before.suppliers;
+        before.sheetRules.forEach(([sh, id]) => { sh.modelRuleId = id; });
+        saveStoredJson(STORAGE_KEYS.MODEL_RULES, appState.modelRules);
+        saveStoredJson(STORAGE_KEYS.COVER_PRESETS, appState.coverPresets);
+        saveStoredJson(STORAGE_KEYS.INSERT_PRESETS, appState.insertPresets);
+        saveStoredJson(STORAGE_KEYS.SUPPLIERS, appState.suppliers);
+        if (!document.getElementById('modelRulesModal').classList.contains('hidden')) {
+          appState.editingRuleId = appState.modelRules[0].id;
+          populateModelRulesModal();
+        }
+        renderAll();
+        showToast('Undone — Model Rules restored.', 'success');
+      }
+    });
+  }
+
+  document.getElementById('learnRuleXlsxInput')?.addEventListener('change', (e) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    handleLearnRuleXlsxFile(f);
+  });
+  document.getElementById('learnRuleBody')?.addEventListener('change', (e) => {
+    const inc = e.target.closest('[data-learn-include]');
+    if (inc) {
+      learnCandidates[Number(inc.dataset.learnInclude)].include = inc.checked;
+      renderLearnRuleModal();
+      return;
+    }
+    const nm = e.target.closest('[data-learn-name]');
+    if (nm) {
+      learnCandidates[Number(nm.dataset.learnName)].name = normRuleName(nm.value);
+      renderLearnRuleModal();
+    }
+  });
+  document.getElementById('applyLearnRuleBtn')?.addEventListener('click', applyLearnedRules);
+  document.getElementById('cancelLearnRuleBtn')?.addEventListener('click', closeLearnRuleModal);
+  document.getElementById('closeLearnRuleModalBtn')?.addEventListener('click', closeLearnRuleModal);
 
   // --------------------------------------------------------------------------
   // 9. SOCKLINER COVERS, INSERTS & SUPPLIERS CATALOG + DROPDOWN HANDLERS
@@ -5084,16 +5732,20 @@
             const rSpan = spanLen * 3;
             let colorSrc = it.pictureColor;
             let picSrc = it.picture;
+            let colorMeta = it.pictureColor ? it.swatchMeta : null;
             if (!picSrc || !colorSrc) {
               for (let scan = start + localIdx; scan >= 0; scan--) {
-                if (!colorSrc && items[scan]?.pictureColor) colorSrc = items[scan].pictureColor;
+                if (!colorSrc && items[scan]?.pictureColor) { colorSrc = items[scan].pictureColor; colorMeta = items[scan].swatchMeta; }
                 if (!picSrc && items[scan]?.picture) picSrc = items[scan].picture;
                 if ((colorSrc && picSrc) || !items[scan]?.mergePicWithAbove) break;
               }
             }
             // Convert pt row heights to px (1pt ≈ 1.333px) so images never push cell taller than its row budget
             const cellBudgetPx = Math.round(spanLen * (dens[0] + dens[1] + dens[2]) * 1.33);
-            const swatchMaxPx = Math.min(24, Math.max(16, Math.round(cellBudgetPx * 0.24)));
+            const nColors = swatchColorCount(colorMeta);
+            const swatchMaxPx = nColors > 1
+              ? Math.round(Math.min(cellBudgetPx * 0.45, 20 * nColors))
+              : Math.min(24, Math.max(16, Math.round(cellBudgetPx * 0.24)));
             const logoMaxPx = colorSrc ? Math.max(28, cellBudgetPx - swatchMaxPx - 6) : Math.max(36, cellBudgetPx - 4);
             const colorHtml = colorSrc
               ? `<img src="${escHtml(colorSrc)}" style="max-width:96%;max-height:${swatchMaxPx}px;object-fit:contain;display:block;margin:0 auto 2px;" />`
@@ -5284,7 +5936,8 @@
     if (openMenu) {
       setNavMenuOpen(openMenu[0], openMenu[1], false);
       document.getElementById(openMenu[0])?.focus();
-    } else if (isOpen('swatchEditorPopover')) closeSwatchEditorPopover();
+    } else if (isOpen('learnRuleModal')) closeLearnRuleModal();
+    else if (isOpen('swatchEditorPopover')) closeSwatchEditorPopover();
     else if (isOpen('wordHighlightPopover')) closeWordHighlightPopover();
     else if (isOpen('supplierPopover')) closeSupplierPopover();
     else if (isOpen('supplierModal')) closeSupplierModal();
