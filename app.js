@@ -6,6 +6,10 @@
 (function () {
   'use strict';
 
+  // Written into the Cover Remark when no logo colorway was given, so a made-up color
+  // never reaches the factory unnoticed. Rows containing it are flagged before export/print.
+  const COLORWAY_TBD = 'LOGO COLOR TBD';
+
   const STORAGE_KEYS = {
     MODEL_RULES: 'pwi_spp_sockliner_model_rules_v1',
     SUPPLIERS: 'pwi_spp_sockliner_suppliers_v1',
@@ -380,18 +384,34 @@
     return `${day}-${mon}-${m[1]}`;
   }
 
-  function showToast(msg, tone = 'info') {
+  // opts: { actionLabel, onAction, duration } — adds an action button (e.g. "Undo") to the toast
+  function showToast(msg, tone = 'info', opts = {}) {
     const stack = document.getElementById('toastStack');
     if (!stack) return;
     const div = document.createElement('div');
     div.className = `toast-msg toast-${tone}`;
-    div.textContent = msg;
-    stack.appendChild(div);
-    setTimeout(() => {
+    const text = document.createElement('span');
+    text.textContent = msg;
+    div.appendChild(text);
+    const dismiss = () => {
       div.style.opacity = '0';
       div.style.transform = 'translateY(8px)';
       setTimeout(() => div.remove(), 220);
-    }, 3400);
+    };
+    if (opts.actionLabel && typeof opts.onAction === 'function') {
+      div.classList.add('toast-has-action');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'toast-action-btn';
+      btn.textContent = opts.actionLabel;
+      btn.addEventListener('click', () => {
+        dismiss();
+        opts.onAction();
+      }, { once: true });
+      div.appendChild(btn);
+    }
+    stack.appendChild(div);
+    setTimeout(dismiss, opts.duration || (opts.actionLabel ? 9000 : 3400));
   }
 
   function safeGetRawStorage(key) {
@@ -1034,8 +1054,8 @@
   }
 
   function splitLogoColorList(logoColor) {
-    const raw = String(logoColor || 'BLACK/145-17-00').trim().toUpperCase();
-    if (!raw) return ['BLACK/145-17-00'];
+    const raw = String(logoColor || COLORWAY_TBD).trim().toUpperCase();
+    if (!raw) return [COLORWAY_TBD];
     const parts = raw
       .split(/[,;\n\r]+|\s+\+\s+|\s+AND\s+/i)
       .map(s => s.trim())
@@ -1046,7 +1066,7 @@
   function formatCoverRemarkFromRule(genderRule, logoColor, processOverride) {
     const proc = processOverride || genderRule?.process || 'Screen Print';
     let tpl = genderRule?.coverRemarkTpl || 'W/ {PROCESS} LOGO: {LOGO_COLOR} as design.\n15mm insert logo space from rear edge';
-    const colorText = String(logoColor || 'BLACK/145-17-00').trim().toUpperCase();
+    const colorText = String(logoColor || COLORWAY_TBD).trim().toUpperCase();
     const colorList = splitLogoColorList(colorText);
     const all1to4Text = colorList.join(', ');
 
@@ -1080,7 +1100,7 @@
     const stage = opts.stage || 'GTM 2';
     const coverRemark = opts.coverRemark !== undefined
       ? opts.coverRemark
-      : formatCoverRemarkFromRule(gRule, opts.logoColor || 'BLACK/145-17-00', process);
+      : formatCoverRemarkFromRule(gRule, opts.logoColor || COLORWAY_TBD, process);
 
     const item = {
       id: 'itm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
@@ -1507,7 +1527,7 @@
     }).join('');
     const activeClass = hList.length ? 'btn-subtle' : 'btn-light';
     return `
-      <div class="hl-cell-bar">
+      <div class="hl-cell-bar${hList.length ? '' : ' is-empty'}">
         ${chips}
         <button type="button" class="btn ${activeClass} btn-xs" data-hl-open="${idx}" data-hl-field="${escHtml(fieldName)}" title="Highlight a specific word or phrase in this cell">✦ Highlight</button>
       </div>
@@ -1533,27 +1553,27 @@
       }
     });
 
-    // Colgroup matching exact proportions of A..R (1400px total)
+    // Colgroup matching exact proportions of A..R (as % of the 1400px template, so the sheet scales to fit)
     const colgroupHtml = `
       <colgroup>
-        <col style="width:36px;" />  <!-- A: NO -->
-        <col style="width:48px;" />  <!-- B: DESC 1 -->
-        <col style="width:14px;" />  <!-- C: DESC 2 -->
-        <col style="width:132px;" /> <!-- D: DESC 3 -->
-        <col style="width:98px;" />  <!-- E: ART# -->
-        <col style="width:124px;" /> <!-- F: COLOR -->
-        <col style="width:64px;" />  <!-- G: THICKNESS -->
-        <col style="width:48px;" />  <!-- H: GENDER -->
-        <col style="width:14px;" />  <!-- I: SIZE 1 -->
-        <col style="width:58px;" />  <!-- J: SIZE 2 -->
-        <col style="width:48px;" />  <!-- K: QTY -->
-        <col style="width:44px;" />  <!-- L: UNIT -->
-        <col style="width:96px;" />  <!-- M: SUPPLIER -->
-        <col style="width:82px;" />  <!-- N: Component -->
-        <col style="width:66px;" />  <!-- O: STAGE -->
-        <col style="width:78px;" />  <!-- P: Remark 1 -->
-        <col style="width:144px;" /> <!-- Q: Remark 2 -->
-        <col style="width:210px;" /> <!-- R: Picture -->
+        <col style="width:2.571%;" />  <!-- A: NO -->
+        <col style="width:3.429%;" />  <!-- B: DESC 1 -->
+        <col style="width:1.000%;" />  <!-- C: DESC 2 -->
+        <col style="width:9.429%;" /> <!-- D: DESC 3 -->
+        <col style="width:7.000%;" />  <!-- E: ART# -->
+        <col style="width:8.857%;" /> <!-- F: COLOR -->
+        <col style="width:4.571%;" />  <!-- G: THICKNESS -->
+        <col style="width:3.429%;" />  <!-- H: GENDER -->
+        <col style="width:1.000%;" />  <!-- I: SIZE 1 -->
+        <col style="width:4.143%;" />  <!-- J: SIZE 2 -->
+        <col style="width:3.429%;" />  <!-- K: QTY -->
+        <col style="width:3.143%;" />  <!-- L: UNIT -->
+        <col style="width:6.857%;" />  <!-- M: SUPPLIER -->
+        <col style="width:5.857%;" />  <!-- N: Component -->
+        <col style="width:4.714%;" />  <!-- O: STAGE -->
+        <col style="width:5.571%;" />  <!-- P: Remark 1 -->
+        <col style="width:10.286%;" /> <!-- Q: Remark 2 -->
+        <col style="width:15.000%;" /> <!-- R: Picture -->
       </colgroup>
     `;
 
@@ -1752,7 +1772,7 @@
               </td>
               <td>
                 <div class="sup-cell-wrap">
-                  <input type="text" id="covSup_${idx}" class="cell-edit cell-center" style="font-size:11.5px;" value="${escHtml(item.coverSupplier)}" data-field="coverSupplier" data-idx="${idx}" />
+                  <textarea id="covSup_${idx}" class="cell-edit cell-center cell-sup" rows="2" data-field="coverSupplier" data-idx="${idx}" aria-label="Cover Supplier, row ${idx + 1}">${escHtml(item.coverSupplier)}</textarea>
                   <button type="button" class="sup-pick-btn" data-pick-sup="coverSupplier" data-idx="${idx}" title="Select Cover Supplier">▾</button>
                 </div>
               </td>
@@ -1816,7 +1836,7 @@
               </td>
               <td>
                 <div class="sup-cell-wrap">
-                  <input type="text" id="insSup_${idx}" class="cell-edit cell-center" style="font-size:11.5px;" value="${escHtml(item.insertSupplier)}" data-field="insertSupplier" data-idx="${idx}" />
+                  <textarea id="insSup_${idx}" class="cell-edit cell-center cell-sup" rows="2" data-field="insertSupplier" data-idx="${idx}" aria-label="Insert Supplier, row ${idx + 1}">${escHtml(item.insertSupplier)}</textarea>
                   <button type="button" class="sup-pick-btn" data-pick-sup="insertSupplier" data-idx="${idx}" title="Select Insert Supplier">▾</button>
                 </div>
               </td>
@@ -1920,15 +1940,213 @@
         ${tbodiesHtml}
       </table>
     `;
+    refreshIssueMarkers();
+    autoGrowAllCellTextareas(paper);
+    scheduleAutosave();
   }
+
+  // Grow remark / description text boxes to fit their text so the last line is never hidden
+  function autoGrowTextarea(el) {
+    if (!el || el.offsetParent === null) return;
+    el.style.height = 'auto';
+    const h = el.scrollHeight;
+    if (h > 0) el.style.height = (h + 2) + 'px';
+  }
+  function autoGrowAllCellTextareas(root) {
+    (root || document).querySelectorAll('textarea.cell-textarea, textarea.auto-grow').forEach(autoGrowTextarea);
+  }
+  document.addEventListener('input', (e) => {
+    const t = e.target;
+    if (t && t.tagName === 'TEXTAREA' && (t.classList.contains('cell-textarea') || t.classList.contains('auto-grow'))) {
+      autoGrowTextarea(t);
+    }
+  });
+  // Supplier cells wrap visually but stay single-line values (Enter moves on instead of adding a line break)
+  document.getElementById('liveExcelPaper').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('cell-sup')) {
+      e.preventDefault();
+      e.target.blur();
+    }
+  });
+  window.addEventListener('resize', () => {
+    clearTimeout(window.__pwiGrowT);
+    window.__pwiGrowT = setTimeout(() => autoGrowAllCellTextareas(document.getElementById('liveExcelPaper')), 150);
+  });
 
   function renderAll() {
     renderWorkbookTabsAndControls();
     renderLiveExcelPaper();
     markUnsavedIfHasItems();
+    scheduleAutosave();
   }
 
-  // ---- Unsaved-work warning (export is the only "save"; nothing persists across reload) ----
+  // --------------------------------------------------------------------------
+  // 4B. LOCAL AUTO-SAVE (IndexedDB — stays in this browser on this computer only)
+  // --------------------------------------------------------------------------
+  const DRAFT_DB_NAME = 'pwi_spp_sockliner_draft_db';
+  const DRAFT_STORE = 'drafts';
+  const DRAFT_KEY = 'current';
+  let draftDbPromise = null;
+  let autosaveReady = false;      // false until the saved draft (if any) has been restored
+  let autosaveTimer = null;
+  let autosaveDirty = false;      // a change is waiting to be written
+  let autosaveFailed = false;     // storage is blocked / full -> warn before leaving
+  let autosaveErrorToastShown = false;
+  let lastAutosaveAt = null;
+
+  function openDraftDb() {
+    if (draftDbPromise) return draftDbPromise;
+    draftDbPromise = new Promise((resolve, reject) => {
+      if (!window.indexedDB) {
+        reject(new Error('This browser has no IndexedDB storage'));
+        return;
+      }
+      const req = window.indexedDB.open(DRAFT_DB_NAME, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore(DRAFT_STORE);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error('Could not open browser storage'));
+      req.onblocked = () => reject(new Error('Browser storage is blocked by another tab'));
+    });
+    draftDbPromise.catch(() => { draftDbPromise = null; });
+    return draftDbPromise;
+  }
+
+  function draftStoreOp(mode, fn) {
+    return openDraftDb().then(db => new Promise((resolve, reject) => {
+      const tx = db.transaction(DRAFT_STORE, mode);
+      const req = fn(tx.objectStore(DRAFT_STORE));
+      tx.oncomplete = () => resolve(req ? req.result : undefined);
+      tx.onerror = () => reject(tx.error || new Error('Browser storage error'));
+      tx.onabort = () => reject(tx.error || new Error('Browser storage write was aborted'));
+    }));
+  }
+
+  function formatClockTime(ts) {
+    const d = new Date(ts);
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+
+  function setAutosaveStatus(state, detail) {
+    const pill = document.getElementById('autosaveStatusPill');
+    if (!pill) return;
+    const base = 'Auto-saved in this browser on this computer only (not uploaded anywhere). ' +
+      'Clearing browser data deletes it — export .xlsx to keep or send your SPP.';
+    pill.classList.remove('is-saving', 'is-error');
+    if (state === 'saving') {
+      pill.textContent = 'Saving…';
+      pill.classList.add('is-saving');
+      pill.title = base;
+    } else if (state === 'saved') {
+      pill.textContent = `Saved locally · ${formatClockTime(lastAutosaveAt || Date.now())}`;
+      pill.title = base;
+    } else if (state === 'error') {
+      pill.textContent = 'Not saved — export to keep';
+      pill.classList.add('is-error');
+      pill.title = `Auto-save failed: ${detail || 'browser storage unavailable'}. Your work stays on screen, but will be lost on reload unless you export .xlsx.`;
+    } else {
+      pill.textContent = 'Auto-save on';
+      pill.title = base;
+    }
+  }
+
+  function buildDraftRecord() {
+    const fnInp = document.getElementById('exportFileNameInput');
+    return {
+      v: 1,
+      savedAt: Date.now(),
+      activeSheetIdx: appState.activeSheetIdx,
+      sheets: appState.sheets,
+      exportFileName: fnInp ? fnInp.value : '',
+      exportFileNameUserEdited: fnInp ? fnInp.dataset.userEdited === '1' : false
+    };
+  }
+
+  function scheduleAutosave() {
+    if (!autosaveReady) return;
+    autosaveDirty = true;
+    clearTimeout(autosaveTimer);
+    autosaveTimer = setTimeout(saveDraftNow, 600);
+  }
+
+  async function saveDraftNow() {
+    clearTimeout(autosaveTimer);
+    if (!autosaveReady || !autosaveDirty) return;
+    autosaveDirty = false;
+    setAutosaveStatus('saving');
+    try {
+      await draftStoreOp('readwrite', st => st.put(buildDraftRecord(), DRAFT_KEY));
+      lastAutosaveAt = Date.now();
+      autosaveFailed = false;
+      autosaveErrorToastShown = false;
+      setAutosaveStatus(autosaveDirty ? 'saving' : 'saved');
+    } catch (err) {
+      autosaveFailed = true;
+      autosaveDirty = true;
+      setAutosaveStatus('error', err && err.message);
+      if (!autosaveErrorToastShown) {
+        autosaveErrorToastShown = true;
+        showToast('Auto-save failed (browser storage blocked or full). Export .xlsx to keep your work.', 'error');
+      }
+    }
+  }
+
+  function isValidDraftRecord(rec) {
+    return rec && Array.isArray(rec.sheets) && rec.sheets.length > 0 &&
+      rec.sheets.every(s => s && typeof s === 'object' && Array.isArray(s.items) && s.header && typeof s.header === 'object');
+  }
+
+  async function restoreDraftOnBoot() {
+    let restoredItems = 0;
+    let restoredAt = null;
+    try {
+      const rec = await draftStoreOp('readonly', st => st.get(DRAFT_KEY));
+      if (isValidDraftRecord(rec)) {
+        appState.sheets = rec.sheets;
+        appState.activeSheetIdx = Math.min(Math.max(0, Number(rec.activeSheetIdx) || 0), rec.sheets.length - 1);
+        const fnInp = document.getElementById('exportFileNameInput');
+        if (fnInp && rec.exportFileNameUserEdited && rec.exportFileName) {
+          fnInp.value = rec.exportFileName;
+          fnInp.dataset.userEdited = '1';
+        }
+        restoredItems = rec.sheets.reduce((s, sh) => s + sh.items.length, 0);
+        restoredAt = rec.savedAt;
+        lastAutosaveAt = rec.savedAt || null;
+        renderAll();
+      }
+      autosaveReady = true;
+      setAutosaveStatus(lastAutosaveAt ? 'saved' : 'idle');
+    } catch (err) {
+      // Storage unavailable (private mode, file:// restrictions, blocked by policy) — keep working, warn on leave
+      autosaveReady = false;
+      autosaveFailed = true;
+      setAutosaveStatus('error', err && err.message);
+      return;
+    }
+    if (restoredItems > 0) {
+      const when = restoredAt ? new Date(restoredAt).toLocaleString() : 'last session';
+      showToast(`Restored your auto-saved draft (${restoredItems} item${restoredItems !== 1 ? 's' : ''}, saved ${when}).`, 'info', {
+        actionLabel: 'Start New',
+        onAction: () => startNewWorkbook(true)
+      });
+    }
+  }
+
+  // Any typing / select change in the editor schedules a save (debounced)
+  ['input', 'change'].forEach(evt => {
+    document.addEventListener(evt, (e) => {
+      if (e.target && e.target.closest && e.target.closest('.workspace-main')) {
+        scheduleAutosave();
+        scheduleIssueRefresh();
+      }
+    });
+  });
+  // Flush pending changes when the tab is hidden or closed
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && autosaveDirty) saveDraftNow();
+  });
+  window.addEventListener('pagehide', () => { if (autosaveDirty) saveDraftNow(); });
+
+  // ---- Leave-page warning: only when the latest changes are NOT safely auto-saved ----
   let hasUnexportedWork = false;
   function markUnsavedIfHasItems() {
     const totalItems = appState.sheets.reduce((s, sh) => s + (sh.items?.length || 0), 0);
@@ -1936,10 +2154,219 @@
   }
   window.addEventListener('beforeunload', (e) => {
     if (!hasUnexportedWork) return;
+    if (autosaveDirty) saveDraftNow();
+    if (!autosaveFailed && !autosaveDirty) return;
     e.preventDefault();
     e.returnValue = '';
     return '';
   });
+
+  // ---- Undo for destructive actions (clear, delete, replace workbook) ----
+  function snapshotWorkbook() {
+    const fnInp = document.getElementById('exportFileNameInput');
+    return {
+      sheets: deepClone(appState.sheets),
+      activeSheetIdx: appState.activeSheetIdx,
+      exportFileName: fnInp ? fnInp.value : '',
+      exportFileNameUserEdited: fnInp ? fnInp.dataset.userEdited || '' : ''
+    };
+  }
+
+  function restoreWorkbookSnapshot(snap) {
+    appState.sheets = snap.sheets;
+    appState.activeSheetIdx = Math.min(snap.activeSheetIdx, snap.sheets.length - 1);
+    const fnInp = document.getElementById('exportFileNameInput');
+    if (fnInp) {
+      fnInp.value = snap.exportFileName;
+      fnInp.dataset.userEdited = snap.exportFileNameUserEdited;
+    }
+    renderAll();
+  }
+
+  function offerUndo(msg, snap, tone = 'info') {
+    showToast(msg, tone, {
+      actionLabel: 'Undo',
+      onAction: () => {
+        restoreWorkbookSnapshot(snap);
+        showToast('Undone — previous rows restored.', 'success');
+      }
+    });
+  }
+
+  function countAllItems() {
+    return appState.sheets.reduce((s, sh) => s + (sh.items?.length || 0), 0);
+  }
+
+  // --------------------------------------------------------------------------
+  // 4C. ROW CHECKS — flag values the user still has to fill in or confirm
+  // --------------------------------------------------------------------------
+  function artMatchesAnyPrefix(rule, art) {
+    const clean = String(art || '').trim().toUpperCase();
+    return (rule?.genderRules || []).some(gr =>
+      (gr.prefixes || []).some(p => {
+        const pref = String(p || '').trim().toUpperCase();
+        return pref && clean.startsWith(pref);
+      })
+    );
+  }
+
+  // Returns an array (per item index) of human-readable issue strings
+  function computeSheetIssues(sh) {
+    const rule = getRuleById(sh.modelRuleId);
+    const items = sh.items || [];
+    const firstRowByArt = new Map();
+    items.forEach((it, i) => {
+      const a = String(it.art || '').trim().toUpperCase();
+      if (a && !firstRowByArt.has(a)) firstRowByArt.set(a, i);
+    });
+    return items.map((it, i) => {
+      const issues = [];
+      const art = String(it.art || '').trim().toUpperCase();
+      if (!art) {
+        issues.push('ART# is empty');
+      } else {
+        if (rule?.genderRules?.length && !artMatchesAnyPrefix(rule, art)) {
+          issues.push(`ART# "${art}" matches no Gender Prefix in Model Rule "${rule.name}" — check GENDER / SIZE`);
+        }
+        const first = firstRowByArt.get(art);
+        if (first !== undefined && first !== i) {
+          issues.push(`Duplicate ART# — same as row ${first + 1}`);
+        }
+      }
+      if (String(it.coverRemark || '').toUpperCase().includes(COLORWAY_TBD)) {
+        issues.push(`Logo colorway not set (Remark says "${COLORWAY_TBD}")`);
+      }
+      if (!String(it.size || '').trim()) issues.push('SIZE is empty');
+      const q = String(it.qty ?? '').trim();
+      if (!q || !(Number(q) > 0)) issues.push('QTY is empty or not a number');
+      return issues;
+    });
+  }
+
+  function collectWorkbookIssues(sheetList = appState.sheets) {
+    const out = [];
+    sheetList.forEach(sh => {
+      const sheetIdx = appState.sheets.indexOf(sh);
+      computeSheetIssues(sh).forEach((issues, itemIdx) => {
+        if (issues.length) out.push({ sheetIdx, sheetName: sh.name, itemIdx, issues });
+      });
+    });
+    return out;
+  }
+
+  function scrollToItemRow(itemIdx) {
+    const tb = document.querySelector(`#liveExcelPaper tbody[data-item-idx="${itemIdx}"]`);
+    if (!tb) return;
+    const r = tb.getBoundingClientRect();
+    const navH = document.querySelector('.app-navbar')?.offsetHeight || 0;
+    const fullyVisible = r.top >= navH && r.bottom <= window.innerHeight;
+    if (!fullyVisible) tb.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    tb.classList.add('row-flash');
+    setTimeout(() => tb.classList.remove('row-flash'), 1600);
+  }
+
+  function goToIssue(entry) {
+    if (!entry) return;
+    if (entry.sheetIdx !== appState.activeSheetIdx) {
+      appState.activeSheetIdx = entry.sheetIdx;
+      renderAll();
+    }
+    requestAnimationFrame(() => scrollToItemRow(entry.itemIdx));
+  }
+
+  // Updates row badges + the banner in place (no re-render, so typing focus is kept)
+  function refreshIssueMarkers() {
+    const sh = getActiveSheet();
+    const banner = document.getElementById('sheetIssuesBanner');
+    if (!sh) return;
+    const perItem = computeSheetIssues(sh);
+    document.querySelectorAll('#liveExcelPaper tbody[data-item-idx]').forEach(tb => {
+      const idx = Number(tb.dataset.itemIdx);
+      const issues = perItem[idx] || [];
+      tb.classList.toggle('has-issues', issues.length > 0);
+      const wrap = tb.querySelector('.no-cell-wrap');
+      if (!wrap) return;
+      let badge = wrap.querySelector('.row-issue-badge');
+      if (!issues.length) {
+        if (badge) badge.remove();
+        return;
+      }
+      if (!badge) {
+        badge = document.createElement('span');
+        badge.className = 'row-issue-badge';
+        badge.setAttribute('role', 'img');
+        badge.textContent = '!';
+        wrap.insertBefore(badge, wrap.firstChild);
+      }
+      const txt = `Row ${idx + 1} needs a check:\n• ` + issues.join('\n• ');
+      badge.title = txt;
+      badge.setAttribute('aria-label', txt);
+    });
+
+    if (!banner) return;
+    const flagged = perItem.map((iss, i) => ({ i, iss })).filter(x => x.iss.length);
+    const otherSheets = collectWorkbookIssues(appState.sheets.filter(s => s !== sh));
+    if (!flagged.length && !otherSheets.length) {
+      banner.classList.add('hidden');
+      banner.innerHTML = '';
+      return;
+    }
+    const lines = flagged.slice(0, 4).map(x =>
+      `<li><button type="button" class="issue-jump" data-issue-row="${x.i}">Row ${x.i + 1}</button> ${escHtml(x.iss.join(' · '))}</li>`
+    ).join('');
+    const more = flagged.length > 4 ? `<li class="issue-more">+ ${flagged.length - 4} more row(s) on this sheet</li>` : '';
+    const otherTxt = otherSheets.length
+      ? `<li class="issue-more"><button type="button" class="issue-jump" data-issue-other="1">${otherSheets.length} row(s) on other sheet tabs</button> also need a check</li>`
+      : '';
+    banner.innerHTML = `
+      <div class="issues-title">⚠ ${flagged.length ? `${flagged.length} row${flagged.length !== 1 ? 's' : ''} on this sheet need${flagged.length === 1 ? 's' : ''} a check before sending` : 'This sheet is OK'}</div>
+      <ul>${lines}${more}${otherTxt}</ul>`;
+    banner.classList.remove('hidden');
+  }
+
+  let issueRefreshTimer = null;
+  function scheduleIssueRefresh() {
+    clearTimeout(issueRefreshTimer);
+    issueRefreshTimer = setTimeout(refreshIssueMarkers, 250);
+  }
+
+  document.getElementById('sheetIssuesBanner')?.addEventListener('click', (e) => {
+    const rowBtn = e.target.closest('[data-issue-row]');
+    if (rowBtn) {
+      scrollToItemRow(Number(rowBtn.dataset.issueRow));
+      return;
+    }
+    if (e.target.closest('[data-issue-other]')) {
+      const sh = getActiveSheet();
+      goToIssue(collectWorkbookIssues(appState.sheets.filter(s => s !== sh))[0]);
+    }
+  });
+
+  // Ask before export / print when rows still have problems. Returns true to continue.
+  function confirmProceedDespiteIssues(entries, actionLabel) {
+    if (!entries.length) return true;
+    const multiSheet = appState.sheets.length > 1;
+    const lines = entries.slice(0, 10).map(en =>
+      `• ${multiSheet ? `[${en.sheetName}] ` : ''}Row ${en.itemIdx + 1}: ${en.issues.join('; ')}`
+    );
+    if (entries.length > 10) lines.push(`• … and ${entries.length - 10} more row(s)`);
+    const ok = window.confirm(
+      `${entries.length} row${entries.length !== 1 ? 's' : ''} still need${entries.length === 1 ? 's' : ''} a check:\n\n` +
+      lines.join('\n') +
+      `\n\n${actionLabel} anyway?\n(Cancel to go to the first flagged row.)`
+    );
+    if (!ok) goToIssue(entries[0]);
+    return ok;
+  }
+
+  // When a colorway becomes known for a row, fill the "LOGO COLOR TBD" placeholder in its remark
+  function fillTbdColorway(item) {
+    const cw = String(item?.logoColorInput || '').trim().toUpperCase();
+    if (!cw || cw === COLORWAY_TBD || !item.coverRemark) return false;
+    if (!String(item.coverRemark).toUpperCase().includes(COLORWAY_TBD)) return false;
+    item.coverRemark = String(item.coverRemark).split(COLORWAY_TBD).join(cw);
+    return true;
+  }
 
   // --------------------------------------------------------------------------
   // 5. LIVE INLINE CELL EDITING & AUTOMATIC MODEL RULE FORMATTING
@@ -2157,6 +2584,8 @@
     const delRow = e.target.closest('[data-del-row]');
     if (delRow) {
       const idx = Number(delRow.dataset.delRow);
+      const undoSnap = snapshotWorkbook();
+      const delArt = sh.items[idx]?.art;
       const wasPicOwner = sh.items[idx]?.picture;
       const wasColorOwner = sh.items[idx]?.pictureColor;
       const wasSwatchMeta = sh.items[idx]?.swatchMeta;
@@ -2169,6 +2598,7 @@
       sh.items.splice(idx, 1);
       if (sh.items[0]) sh.items[0].mergePicWithAbove = false;
       renderAll();
+      offerUndo(`Deleted row #${idx + 1}${delArt ? ` (${delArt})` : ''}`, undoSnap);
       return;
     }
 
@@ -2313,7 +2743,7 @@
     if (!item.swatchMeta?.customImage) {
       const detectedHex = croppedSwatchHex || await extractDominantLogoHexFromDataUrl(item.picture);
       const rawInp = String(item.logoColorInput || '').trim().toUpperCase();
-      const hasExplicitColorway = Boolean(rawInp) && rawInp !== 'BLACK/145-17-00' && rawInp !== 'PRIMARY LOGO';
+      const hasExplicitColorway = Boolean(rawInp) && rawInp !== 'BLACK/145-17-00' && rawInp !== 'PRIMARY LOGO' && rawInp !== COLORWAY_TBD;
       const nearestColoro = (!hasExplicitColorway && detectedHex && window.lookupNearestColoroByHex)
         ? window.lookupNearestColoroByHex(detectedHex)
         : null;
@@ -2338,6 +2768,7 @@
 
       item.swatchMeta = { name, code, hex, autoGenerated: true };
       item.pictureColor = generateColorSwatchBannerDataUrl({ name, code, hex });
+      fillTbdColorway(item);
       renderLiveExcelPaper();
       showToast(`${actionVerb} Logo & matched "${name}" (${code || hex.toUpperCase()}) on Row #${idx + 1}!`, 'success');
       return;
@@ -2416,12 +2847,15 @@
       if (appState.sheets.length <= 1) return;
       const rmIdx = Number(closeEl.dataset.closeTab);
       const removed = appState.sheets[rmIdx];
+      const rmCount = removed?.items?.length || 0;
+      if (rmCount && !window.confirm(`Close sheet tab "${removed.name}" and its ${rmCount} row${rmCount !== 1 ? 's' : ''}?`)) return;
+      const undoSnap = snapshotWorkbook();
       appState.sheets.splice(rmIdx, 1);
       if (appState.activeSheetIdx >= appState.sheets.length) {
         appState.activeSheetIdx = appState.sheets.length - 1;
       }
       renderAll();
-      showToast(`Closed worksheet tab "${removed.name}"`, 'info');
+      offerUndo(`Closed worksheet tab "${removed.name}"`, undoSnap);
       return;
     }
     const selEl = e.target.closest('[data-select-tab]');
@@ -2720,7 +3154,20 @@
     const prevImg = document.getElementById('batchLogoPreviewImg');
 
     if (hexLbl) hexLbl.textContent = spec.hex.toUpperCase();
-    if (swImg) swImg.src = generateColorSwatchBannerDataUrl(spec);
+    // Only preview a swatch when there is a real colorway (typed, detected from a logo, or picked hex)
+    const hasRealColorway = spec.hasExplicitInput || spec.hasStagedLogo || Boolean(stagedBatchArtwork.detectedColoro) ||
+      Boolean(stagedBatchArtwork.manualHex) || Boolean(stagedBatchArtwork.coloroCropDataUrl);
+    const swEmpty = document.getElementById('batchSwatchEmptyHint');
+    if (swImg) {
+      if (hasRealColorway) {
+        swImg.src = stagedBatchArtwork.coloroCropDataUrl || generateColorSwatchBannerDataUrl(spec);
+        swImg.classList.remove('hidden');
+      } else {
+        swImg.removeAttribute('src');
+        swImg.classList.add('hidden');
+      }
+    }
+    if (swEmpty) swEmpty.classList.toggle('hidden', hasRealColorway);
 
     if (stagedBatchArtwork.logoDataUrl) {
       emptyHint?.classList.add('hidden');
@@ -3012,6 +3459,7 @@
       item.swatchMeta = { name, code, hex, autoGenerated: true };
       item.logoColorInput = code ? `${name}/${code}` : name;
       item.pictureColor = generateColorSwatchBannerDataUrl({ name, code, hex });
+      fillTbdColorway(item);
       const savedRow = activeSwatchEditIdx + 1;
       closeSwatchEditorPopover();
       renderLiveExcelPaper();
@@ -3178,20 +3626,16 @@
     const rule = getActiveSheetRule();
     if (!sh || !rule) return;
 
-    const logoColor = document.getElementById('batchLogoColorInput').value.trim() || (stagedBatchArtwork.detectedColoro ? `${stagedBatchArtwork.detectedColoro.name}/${stagedBatchArtwork.detectedColoro.code}` : 'TEAM RED/010-35-35');
+    const logoColor = document.getElementById('batchLogoColorInput').value.trim() || (stagedBatchArtwork.detectedColoro ? `${stagedBatchArtwork.detectedColoro.name}/${stagedBatchArtwork.detectedColoro.code}` : '');
     const procOverride = document.getElementById('batchProcessSelect').value || '';
     const mergeChoice = document.getElementById('batchMergePicSelect').value;
     const mode = mergeChoice === 'rule' ? rule.picGroupMode : mergeChoice;
 
-    const modelDigits = (rule.name.match(/\d{3,4}/) || ['574'])[0];
-    const packNum = Math.floor((sh.items.length / Math.max(1, rule.genderRules.length)) + 1);
-
     const packId = 'pack_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    // ART# is left blank on purpose (flagged until filled in) — never invent article codes.
     const newPack = (rule.genderRules || []).map(gr => {
-      const samplePrefix = (gr.prefixes && gr.prefixes[0]) ? gr.prefixes[0] : `${gr.gender}${modelDigits}`;
-      const artCode = `${samplePrefix}${String(packNum).padStart(2, '0')}A`;
       return createItemFromRule(rule, {
-        art: artCode,
+        art: '',
         gender: gr.gender,
         stage: sh.header.stage,
         packId,
@@ -3204,11 +3648,13 @@
     applyPackPictureGrouping(newPack, mode);
     populateGeneratedItemsArtwork(newPack, logoColor, rule, sh);
 
+    const firstNewIdx = sh.items.length;
     sh.items.push(...newPack);
     setStagedBatchLogo(null);
     renderAll();
+    scrollToItemRow(firstNewIdx);
     if (!silent) {
-      showToast(`Added ${newPack.length}-row Gender Pack (${newPack.map(p => `${p.gender}:${p.size}`).join(', ')})`, 'success');
+      showToast(`Added ${newPack.length}-row Gender Pack (${newPack.map(p => `${p.gender}:${p.size}`).join(', ')}) — fill in the ART# codes`, 'success');
     }
   }
 
@@ -3219,7 +3665,7 @@
     const rule = getActiveSheetRule();
     if (!sh || !rule) return;
     const g0 = rule.genderRules?.[0];
-    const logoColor = document.getElementById('batchLogoColorInput').value.trim() || (stagedBatchArtwork.detectedColoro ? `${stagedBatchArtwork.detectedColoro.name}/${stagedBatchArtwork.detectedColoro.code}` : 'BLACK/145-17-00');
+    const logoColor = document.getElementById('batchLogoColorInput').value.trim() || (stagedBatchArtwork.detectedColoro ? `${stagedBatchArtwork.detectedColoro.name}/${stagedBatchArtwork.detectedColoro.code}` : '');
     const item = createItemFromRule(rule, {
       art: '',
       gender: g0?.gender || 'G',
@@ -3234,6 +3680,7 @@
     }
     sh.items.push(item);
     renderAll();
+    scrollToItemRow(sh.items.length - 1);
     showToast('Added SPP Sockliner row with Model Rule defaults', 'info');
   });
 
@@ -3255,7 +3702,7 @@
       return;
     }
 
-    const logoColor = document.getElementById('batchLogoColorInput').value.trim() || (stagedBatchArtwork.detectedColoro ? `${stagedBatchArtwork.detectedColoro.name}/${stagedBatchArtwork.detectedColoro.code}` : 'BLACK/145-17-00');
+    const logoColor = document.getElementById('batchLogoColorInput').value.trim() || (stagedBatchArtwork.detectedColoro ? `${stagedBatchArtwork.detectedColoro.name}/${stagedBatchArtwork.detectedColoro.code}` : '');
     const procOverride = document.getElementById('batchProcessSelect').value || '';
     const mergeChoice = document.getElementById('batchMergePicSelect').value;
     const mode = mergeChoice === 'rule' ? rule.picGroupMode : mergeChoice;
@@ -3273,11 +3720,18 @@
     applyPackPictureGrouping(generated, mode);
     populateGeneratedItemsArtwork(generated, logoColor, rule, sh);
 
+    const firstNewIdx = sh.items.length;
     sh.items.push(...generated);
     document.getElementById('batchArtInput').value = '';
     setStagedBatchLogo(null);
     renderAll();
-    showToast(`Generated ${generated.length} formatted SPP row(s) with Color Swatch!`, 'success');
+    scrollToItemRow(firstNewIdx);
+    showToast(
+      logoColor
+        ? `Generated ${generated.length} formatted SPP row(s) with Color Swatch!`
+        : `Generated ${generated.length} SPP row(s) — logo colorway not set yet (marked "${COLORWAY_TBD}")`,
+      logoColor ? 'success' : 'warning'
+    );
   });
 
   document.getElementById('batchArtInput').addEventListener('keydown', (e) => {
@@ -3452,6 +3906,9 @@
         ) || appState.modelRules[0];
         sh.modelRuleId = match.id;
       });
+      const hadItems = countAllItems() > 0;
+      if (hadItems && !window.confirm(`Importing "${file.name}" replaces the ${countAllItems()} row(s) currently open. Continue?`)) return;
+      const undoSnap = hadItems ? snapshotWorkbook() : null;
       appState.sheets = sheets;
       appState.activeSheetIdx = 0;
       const fnInp = document.getElementById('exportFileNameInput');
@@ -3459,7 +3916,9 @@
       fnInp.dataset.userEdited = '1';
       renderAll();
       const total = sheets.reduce((s, sh) => s + sh.items.length, 0);
-      showToast(`Imported "${file.name}" (${sheets.length} sheet(s), ${total} items)!`, 'success');
+      const importMsg = `Imported "${file.name}" (${sheets.length} sheet(s), ${total} items)!`;
+      if (undoSnap) offerUndo(importMsg, undoSnap, 'success');
+      else showToast(importMsg, 'success');
     } catch (err) {
       console.error('XLSX import failed:', err);
       showToast('Could not import .xlsx: ' + err.message, 'error');
@@ -3497,6 +3956,7 @@
     appState.editingRuleId = curRule.id;
     populateModelRulesModal();
     document.getElementById('modelRulesModal').classList.remove('hidden');
+    autoGrowAllCellTextareas(document.getElementById('genderRulesTableBody'));
   }
 
   function closeModelRulesModal() {
@@ -3592,16 +4052,17 @@
           <input type="number" min="1" max="9999" class="field-input" style="text-align:center;" value="${escHtml(gr.baseQty)}" data-gr-field="baseQty" data-gr-idx="${idx}" />
         </td>
         <td>
-          <textarea class="field-textarea" rows="2" style="font-size:11px;" data-gr-field="coverRemarkTpl" data-gr-idx="${idx}">${escHtml(gr.coverRemarkTpl)}</textarea>
+          <textarea class="field-textarea auto-grow" rows="2" style="font-size:11px;resize:vertical;" data-gr-field="coverRemarkTpl" data-gr-idx="${idx}">${escHtml(gr.coverRemarkTpl)}</textarea>
         </td>
         <td>
-          <textarea class="field-textarea" rows="2" style="font-size:11px;" data-gr-field="insertRemarkTpl" data-gr-idx="${idx}">${escHtml(gr.insertRemarkTpl)}</textarea>
+          <textarea class="field-textarea auto-grow" rows="2" style="font-size:11px;resize:vertical;" data-gr-field="insertRemarkTpl" data-gr-idx="${idx}">${escHtml(gr.insertRemarkTpl)}</textarea>
         </td>
         <td style="text-align:center;vertical-align:middle;">
           <button type="button" class="mini-icon-btn danger" data-remove-gr="${idx}" ${appState.editingGenderRulesDraft.length <= 1 ? 'disabled' : ''} title="Remove Gender Group">✕</button>
         </td>
       </tr>
     `).join('');
+    autoGrowAllCellTextareas(document.getElementById('genderRulesTableBody'));
   }
 
   document.getElementById('genderRulesTableBody').addEventListener('input', (e) => {
@@ -4454,19 +4915,30 @@
   // 10. TOP ACTIONS: SAMPLE LOADER, CLEAR, PRINT A4, EXPORT .XLSX & OFFLINE .HTML
   // --------------------------------------------------------------------------
   document.getElementById('loadSampleSppBtn').addEventListener('click', () => {
+    const existing = countAllItems();
+    if (existing && !window.confirm(`Load the KIDS 574 + 603 sample?\n\nThis replaces your current workbook (${existing} row${existing !== 1 ? 's' : ''}). You can undo right after.`)) return;
+    const undoSnap = existing ? snapshotWorkbook() : null;
     appState.sheets = buildAuthenticSampleSheets();
     appState.activeSheetIdx = 0;
     document.getElementById('exportFileNameInput').dataset.userEdited = '';
     renderAll();
-    showToast('Loaded KIDS 574 + KIDS 603 sample workbook!', 'success');
+    if (undoSnap) offerUndo('Loaded KIDS 574 + KIDS 603 sample workbook', undoSnap, 'success');
+    else showToast('Loaded KIDS 574 + KIDS 603 sample workbook!', 'success');
   });
 
   document.getElementById('clearSheetBtn').addEventListener('click', () => {
     const sh = getActiveSheet();
     if (!sh) return;
+    const n = sh.items?.length || 0;
+    if (!n) {
+      showToast(`"${sh.name}" has no rows to clear.`, 'info');
+      return;
+    }
+    if (!window.confirm(`Clear all ${n} row${n !== 1 ? 's' : ''} on sheet "${sh.name}"?\n\nYou can undo right after.`)) return;
+    const undoSnap = snapshotWorkbook();
     sh.items = [];
     renderAll();
-    showToast(`Cleared rows on "${sh.name}"`, 'info');
+    offerUndo(`Cleared ${n} row${n !== 1 ? 's' : ''} on "${sh.name}"`, undoSnap);
   });
 
   // Export Formatted Excel (.xlsx)
@@ -4476,11 +4948,15 @@
       showToast('Add at least 1 sockliner row before exporting to Excel.', 'warning');
       return;
     }
+    if (!confirmProceedDespiteIssues(collectWorkbookIssues(), 'Export')) return;
     const btn = document.getElementById('exportXlsxBtn');
     const origHtml = btn.innerHTML;
     btn.disabled = true;
     try {
-      const blob = await window.exportSppWorkbookToXlsx(appState.sheets);
+      const blob = await window.exportSppWorkbookToXlsx(appState.sheets.map(sh => ({
+        ...sh,
+        pageBreakItemIdx: computePageRanges(sh.items || []).slice(1).map(r => r[0])
+      })));
       let fileName = (document.getElementById('exportFileNameInput').value || 'SPP_SOCKLINER.xlsx')
         .replace(/[\\/:*?"<>|\x00-\x1f]/g, '_')
         .trim() || 'SPP_SOCKLINER.xlsx';
@@ -4506,8 +4982,8 @@
   // ---- Print settings & pack-aware pagination ----
   const PRINT_CFG_KEY = 'pwi_spp_print_cfg_v1';
   const printCfg = (() => {
-    try { return Object.assign({ rows: 6, density: 'normal' }, JSON.parse(localStorage.getItem(PRINT_CFG_KEY) || '{}')); }
-    catch (e) { return { rows: 6, density: 'normal' }; }
+    try { return Object.assign({ rows: 6, density: 'normal', scope: 'active' }, JSON.parse(localStorage.getItem(PRINT_CFG_KEY) || '{}')); }
+    catch (e) { return { rows: 6, density: 'normal', scope: 'active' }; }
   })();
   // Tuned row heights (pt) so 6 rows at Normal fit within 1 A4 Landscape sheet even with Chrome Headers & Footers ON
   const PRINT_DENSITY = { normal: [24, 9, 24], compact: [19, 7, 19], tight: [15, 6, 15] };
@@ -4560,17 +5036,27 @@
   }
 
   // Direct A4 Landscape Print (pack-aware pagination + auto-fit to 1 exact A4 sheet per page)
-  function buildPrintPagesForActiveSheet() {
-    const container = document.getElementById('print-exact-container');
-    const sh = getActiveSheet();
-    container.innerHTML = '';
-    if (!sh || !sh.items.length) return;
+  // Sheets that the Print button covers, per the "Print" scope selector
+  function getSheetsToPrint() {
+    const list = printCfg.scope === 'all' ? appState.sheets : [getActiveSheet()];
+    return list.filter(sh => sh && sh.items && sh.items.length);
+  }
 
+  function buildPrintPages(sheetList) {
+    const container = document.getElementById('print-exact-container');
+    container.innerHTML = '';
+    (sheetList || []).filter(sh => sh && sh.items && sh.items.length).forEach(appendPrintPagesForSheet);
+    autoFitPrintPages(container);
+  }
+
+  function appendPrintPagesForSheet(sh) {
+    const container = document.getElementById('print-exact-container');
     const h = sh.header;
     const items = sh.items;
 
     const dens = PRINT_DENSITY[printCfg.density] || PRINT_DENSITY.normal;
-    for (const [start, endIdx] of computePageRanges(items)) {
+    const pageRanges = computePageRanges(items);
+    for (const [pageNo, [start, endIdx]] of pageRanges.entries()) {
       const pageItems = items.slice(start, endIdx);
       // Re-compute picture spans clipped to this page
       const localItems = pageItems.map((it, idx) => ({
@@ -4700,10 +5186,17 @@
             </thead>
             ${tbodiesHtml}
           </table>
+          <div class="print-page-footer">
+            <span>${escHtml([...new Set([sh.name, h.model].filter(Boolean))].join(' · '))} · ${escHtml(h.stage)} ${escHtml(h.season)}</span>
+            <span>Page ${pageNo + 1} of ${pageRanges.length}</span>
+          </div>
         </div>
       `;
       container.appendChild(pageEl);
     }
+  }
+
+  function autoFitPrintPages(container) {
 
     // Measure each logical page at A4 Landscape printable width (283mm ≈ 1070px) and auto-fit height
     // so that even 6–12 rows or long multi-line Remarks NEVER spill onto an unheaded overflow page,
@@ -4741,13 +5234,85 @@
   rowsSel.addEventListener('change', savePrintCfg);
   densSel.addEventListener('change', savePrintCfg);
 
+  // ---- Navbar dropdown menus ("More" and Print settings) ----
+  function setNavMenuOpen(btnId, panelId, open) {
+    const btn = document.getElementById(btnId);
+    const panel = document.getElementById(panelId);
+    if (!btn || !panel) return;
+    panel.classList.toggle('hidden', !open);
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  const NAV_MENUS = [['moreMenuBtn', 'moreMenuPanel'], ['printSettingsBtn', 'printMenuPanel']];
+  function closeAllNavMenus(exceptPanelId) {
+    NAV_MENUS.forEach(([b, pnl]) => { if (pnl !== exceptPanelId) setNavMenuOpen(b, pnl, false); });
+  }
+  function updatePrintSettingsSummary() {
+    const el = document.getElementById('printSettingsSummary');
+    if (!el) return;
+    const n = appState.sheets.filter(sh => sh.items && sh.items.length).length;
+    el.textContent = printCfg.scope === 'all'
+      ? `Prints all ${n} sheet tab${n !== 1 ? 's' : ''} with rows.`
+      : 'Prints only the open sheet tab.';
+  }
+  NAV_MENUS.forEach(([btnId, panelId]) => {
+    document.getElementById(btnId)?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const panel = document.getElementById(panelId);
+      const willOpen = panel.classList.contains('hidden');
+      closeAllNavMenus(panelId);
+      setNavMenuOpen(btnId, panelId, willOpen);
+      if (willOpen) {
+        if (panelId === 'printMenuPanel') updatePrintSettingsSummary();
+        panel.querySelector('button, select')?.focus();
+      }
+    });
+  });
+  // Picking an item in "More" closes the menu (the item's own handler still runs)
+  document.getElementById('moreMenuPanel')?.addEventListener('click', (e) => {
+    if (e.target.closest('.nav-menu-item')) setNavMenuOpen('moreMenuBtn', 'moreMenuPanel', false);
+  });
+  document.getElementById('printMenuPanel')?.addEventListener('change', updatePrintSettingsSummary);
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.nav-menu')) closeAllNavMenus();
+  });
+
+  // ---- Esc closes the topmost menu / popover / modal ----
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const isOpen = (id) => { const el = document.getElementById(id); return el && !el.classList.contains('hidden'); };
+    const openMenu = NAV_MENUS.find(([, pnl]) => isOpen(pnl));
+    if (openMenu) {
+      setNavMenuOpen(openMenu[0], openMenu[1], false);
+      document.getElementById(openMenu[0])?.focus();
+    } else if (isOpen('swatchEditorPopover')) closeSwatchEditorPopover();
+    else if (isOpen('wordHighlightPopover')) closeWordHighlightPopover();
+    else if (isOpen('supplierPopover')) closeSupplierPopover();
+    else if (isOpen('supplierModal')) closeSupplierModal();
+    else if (isOpen('modelRulesModal')) closeModelRulesModal();
+    else return;
+    e.preventDefault();
+  });
+
+  // Ctrl+P / browser menu printing uses the same pages as the Print A4 button
+  window.addEventListener('beforeprint', () => buildPrintPages(getSheetsToPrint()));
+
+  const scopeSel = document.getElementById('printScopeSel');
+  if (scopeSel) {
+    scopeSel.value = printCfg.scope === 'all' ? 'all' : 'active';
+    scopeSel.addEventListener('change', () => {
+      printCfg.scope = scopeSel.value;
+      try { localStorage.setItem(PRINT_CFG_KEY, JSON.stringify(printCfg)); } catch (e) {}
+    });
+  }
+
   document.getElementById('printLandscapeBtn').addEventListener('click', () => {
-    const sh = getActiveSheet();
-    if (!sh || !sh.items.length) {
-      showToast('Add at least 1 sockliner row before printing.', 'warning');
+    const sheetsToPrint = getSheetsToPrint();
+    if (!sheetsToPrint.length) {
+      showToast(printCfg.scope === 'all' ? 'Add at least 1 sockliner row before printing.' : `"${getActiveSheet()?.name}" has no rows to print.`, 'warning');
       return;
     }
-    buildPrintPagesForActiveSheet();
+    if (!confirmProceedDespiteIssues(collectWorkbookIssues(sheetsToPrint), 'Print')) return;
+    buildPrintPages(sheetsToPrint);
     window.print();
   });
 
@@ -4822,9 +5387,9 @@ try {
     const d = new Date(); d.setDate(d.getDate() + offDays);
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
-  const firstRule = appState.modelRules[0];
-  appState.sheets = [
-    {
+  function buildBlankWorkbookSheets() {
+    const firstRule = appState.modelRules[0];
+    return [{
       id: 'sheet_init',
       name: firstRule?.sheetTab || firstRule?.name || 'KIDS 574',
       modelRuleId: firstRule?.id || 'rule_kids_574',
@@ -4843,8 +5408,25 @@ try {
         xfd: localISO(7)
       },
       items: []
-    }
-  ];
+    }];
+  }
+
+  // "New Workbook": start over with one clean sheet (undoable)
+  function startNewWorkbook(skipConfirm = false) {
+    const n = countAllItems();
+    if (n && !skipConfirm && !window.confirm(`Start a new empty workbook?\n\nThis removes the ${n} row${n !== 1 ? 's' : ''} currently open (export first if you need them). You can undo right after.`)) return;
+    const undoSnap = snapshotWorkbook();
+    appState.sheets = buildBlankWorkbookSheets();
+    appState.activeSheetIdx = 0;
+    const fnInp = document.getElementById('exportFileNameInput');
+    if (fnInp) fnInp.dataset.userEdited = '';
+    renderAll();
+    if (n) offerUndo('Started a new empty workbook', undoSnap);
+    else showToast('Started a new empty workbook', 'info');
+  }
+  document.getElementById('newWorkbookBtn')?.addEventListener('click', () => startNewWorkbook(false));
+
+  appState.sheets = buildBlankWorkbookSheets();
   // Populate Coloro All-Season datalists for instant autocomplete
   if (Array.isArray(window.COLORO_CATALOG)) {
     const cwDl = document.getElementById('coloroColorwayPresets');
@@ -4869,4 +5451,5 @@ try {
 
   appState.activeSheetIdx = 0;
   renderAll();
+  restoreDraftOnBoot();
 })();

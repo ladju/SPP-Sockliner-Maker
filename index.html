@@ -33,6 +33,7 @@
             <h1>SPP Sockliner Order Maker</h1>
             <span class="status-pill status-pill-emerald">100% Free &amp; Offline</span>
             <span class="status-pill status-pill-sky" id="workbookStatsPill">2 Sheets · 10 Items</span>
+            <span class="status-pill status-pill-save" id="autosaveStatusPill" role="status" aria-live="polite" title="Auto-saved in this browser on this computer only (not uploaded anywhere).">Auto-save on</span>
           </div>
           <p class="brand-subtitle">Surat Perintah Pekerjaan (SPP) Sockliner · Auto-formatting Cover &amp; Insert 3-Row Matrix + Customized Model Rules</p>
         </div>
@@ -53,30 +54,52 @@
           <span>Covers &amp; Suppliers</span>
         </button>
 
-        <button type="button" id="loadSampleSppBtn" class="btn btn-dark-sec" title="Load authentic KIDS 574 + KIDS 603 SPP sample workbook">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg>
-          <span>Load 574 &amp; 603 Sample</span>
-        </button>
+        <div class="nav-menu" id="moreMenu">
+          <button type="button" id="moreMenuBtn" class="btn btn-dark-sec" aria-haspopup="true" aria-expanded="false" aria-controls="moreMenuPanel" title="More actions: sample workbook, offline app, clear rows">
+            <span>More</span>
+            <svg class="nav-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div id="moreMenuPanel" class="nav-menu-panel hidden" role="menu" aria-labelledby="moreMenuBtn">
+            <button type="button" id="loadSampleSppBtn" class="nav-menu-item" role="menuitem" title="Load authentic KIDS 574 + KIDS 603 SPP sample workbook">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg>
+              <span>Load 574 &amp; 603 Sample</span>
+            </button>
+            <button type="button" id="downloadOfflineHtmlBtn" class="nav-menu-item" role="menuitem" title="Download 100% self-contained offline .html file with your Model Rules baked in">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>Offline App (.html)</span>
+            </button>
+            <div class="nav-menu-sep" role="separator"></div>
+            <button type="button" id="clearSheetBtn" class="nav-menu-item nav-menu-item-danger" role="menuitem" title="Clear items on current sheet">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+              <span>Clear Rows</span>
+            </button>
+          </div>
+        </div>
 
-        <button type="button" id="clearSheetBtn" class="btn btn-dark-sec btn-dark-danger" title="Clear items on current sheet">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
-          <span>Clear Rows</span>
-        </button>
+        <div class="nav-spacer" aria-hidden="true"></div>
 
-        <button type="button" id="downloadOfflineHtmlBtn" class="btn btn-amber-ghost" title="Download 100% self-contained offline .html file with your Model Rules baked in">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          <span>Offline App (.html)</span>
-        </button>
-
-        <label class="print-cfg" title="Max rows per printed page. Merged-picture packs are never split across pages."><span>Rows/page</span>
-          <select id="printRowsSel"><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option></select></label>
-        <label class="print-cfg" title="Print row height"><span>Density</span>
-          <select id="printDensitySel"><option value="normal">Normal</option><option value="compact">Compact</option><option value="tight">Tight</option></select></label>
-
-        <button type="button" id="printLandscapeBtn" class="btn btn-primary-blue" title="Print A4 Landscape SPP Sheet (6 items per page)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-          <span>Print A4</span>
-        </button>
+        <div class="nav-print-group">
+          <button type="button" id="printLandscapeBtn" class="btn btn-primary-blue" title="Print A4 Landscape SPP sheet(s). Use ▾ for which sheets, rows per page and density">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            <span>Print A4</span>
+          </button>
+          <div class="nav-menu" id="printMenu">
+            <button type="button" id="printSettingsBtn" class="btn btn-primary-blue nav-print-gear" aria-haspopup="true" aria-expanded="false" aria-controls="printMenuPanel" title="Print settings: which sheets, rows per page, density">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+              <span class="sr-only">Print settings</span>
+            </button>
+            <div id="printMenuPanel" class="nav-menu-panel nav-menu-panel-right hidden" role="dialog" aria-label="Print settings">
+              <div class="nav-menu-title">Print settings</div>
+              <label class="print-cfg" title="Print only the open sheet tab, or every sheet tab in the workbook"><span>Print</span>
+                <select id="printScopeSel"><option value="active">This sheet</option><option value="all">All sheets</option></select></label>
+              <label class="print-cfg" title="Max rows per printed page. Merged-picture packs are never split across pages."><span>Rows/page</span>
+                <select id="printRowsSel"><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option></select></label>
+              <label class="print-cfg" title="Print row height"><span>Density</span>
+                <select id="printDensitySel"><option value="normal">Normal</option><option value="compact">Compact</option><option value="tight">Tight</option></select></label>
+              <div id="printSettingsSummary" class="nav-menu-note"></div>
+            </div>
+          </div>
+        </div>
 
         <button type="button" id="exportXlsxBtn" class="btn btn-export-excel" title="Export formatted SPP Excel workbook (.xlsx) with embedded PWI logo & pictures">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13l4 4m0-4l-4 4"/></svg>
@@ -101,6 +124,9 @@
         </button>
         <button type="button" id="duplicateSheetTabBtn" class="btn btn-light btn-sm" title="Duplicate active worksheet tab">
           <span>Duplicate Tab</span>
+        </button>
+        <button type="button" id="newWorkbookBtn" class="btn btn-light btn-sm" title="Start over with one empty sheet (you can undo right after)">
+          <span>New Workbook</span>
         </button>
       </div>
 
@@ -270,6 +296,7 @@
               </div>
               <div class="batch-swatch-img-wrap">
                 <img id="batchSwatchPreviewImg" alt="Auto Color Swatch Preview" />
+                <div id="batchSwatchEmptyHint" class="batch-swatch-empty hidden">No colorway yet — type one above or add a logo</div>
               </div>
             </div>
           </div>
@@ -336,6 +363,8 @@
           </button>
         </div>
       </div>
+
+      <div id="sheetIssuesBanner" class="sheet-issues-banner hidden" role="status" aria-live="polite"></div>
 
       <div class="sheet-viewport">
         <div class="excel-paper" id="liveExcelPaper">
