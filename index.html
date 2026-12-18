@@ -279,7 +279,7 @@
             <div class="batch-logo-dropzone" id="batchLogoDropzone" tabindex="0" title="Click &amp; press Ctrl+V to paste Logo / Sockliner image, or drag &amp; drop">
               <div id="batchLogoEmptyHint" class="batch-logo-hint">
                 <strong>2nd Picture — Paste Logo / Sockliner (Ctrl+V or Drop)</strong>
-                <span>Auto-detects the logo color for the 1st Color Swatch</span>
+                <span>Auto-detects the logo color, and the model if this logo was used before</span>
               </div>
               <div id="batchLogoPreviewWrap" class="batch-logo-preview-wrap hidden">
                 <img id="batchLogoPreviewImg" alt="Staged Logo Preview" />
@@ -300,6 +300,8 @@
               </div>
             </div>
           </div>
+
+          <div id="logoModelMatchBox" class="logo-match-box hidden" aria-live="polite"></div>
 
           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">

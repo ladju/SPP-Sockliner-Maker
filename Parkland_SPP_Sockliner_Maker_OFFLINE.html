@@ -2206,6 +2206,60 @@ body:has(.modal-backdrop:not(.hidden)) .toast-stack {
   top: 14px;
   flex-direction: column-reverse;
 }
+
+/* Logo memory: "Logo used before on" model chooser under the Quick Add logo box */
+.logo-match-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  border-radius: 8px;
+  font-size: 11.5px;
+}
+.logo-match-box.hidden { display: none; }
+.logo-match-title {
+  font-weight: 700;
+  color: #1e3a8a;
+  margin-right: 2px;
+}
+.logo-match-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 4px;
+  border: 1px solid #93c5fd;
+  border-radius: 999px;
+  background: #fff;
+  color: #1e293b;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.logo-match-chip:hover { background: #dbeafe; }
+.logo-match-chip img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  border-radius: 4px;
+  background: #fff;
+}
+.logo-match-chip.is-active {
+  border-color: #16a34a;
+  background: #f0fdf4;
+  color: #166534;
+}
+.logo-match-check { font-weight: 800; }
+.logo-match-dismiss {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  font-size: 12px;
+}
 </style>
 </head>
 <body>
@@ -2479,7 +2533,7 @@ body:has(.modal-backdrop:not(.hidden)) .toast-stack {
             <div class="batch-logo-dropzone" id="batchLogoDropzone" tabindex="0" title="Click &amp; press Ctrl+V to paste Logo / Sockliner image, or drag &amp; drop">
               <div id="batchLogoEmptyHint" class="batch-logo-hint">
                 <strong>2nd Picture — Paste Logo / Sockliner (Ctrl+V or Drop)</strong>
-                <span>Auto-detects the logo color for the 1st Color Swatch</span>
+                <span>Auto-detects the logo color, and the model if this logo was used before</span>
               </div>
               <div id="batchLogoPreviewWrap" class="batch-logo-preview-wrap hidden">
                 <img id="batchLogoPreviewImg" alt="Staged Logo Preview" />
@@ -2500,6 +2554,8 @@ body:has(.modal-backdrop:not(.hidden)) .toast-stack {
               </div>
             </div>
           </div>
+
+          <div id="logoModelMatchBox" class="logo-match-box hidden" aria-live="polite"></div>
 
           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -8167,6 +8223,7 @@ body:has(.modal-backdrop:not(.hidden)) .toast-stack {
     if (!item) return;
 
     item[slot] = dataUrl;
+    if (slot === 'picture') item.pictureIsSketch = false;
     if (slot === 'pictureColor') {
       // Custom image directly placed in 1st slot -> mark as manual image so logo paste doesn't overwrite unless cleared/edited
       item.swatchMeta = { customImage: true };
@@ -8187,6 +8244,8 @@ body:has(.modal-backdrop:not(.hidden)) .toast-stack {
         croppedSwatchHex = cropped.swatchHex;
       }
     }
+
+    rememberLogoForModel(item.picture, getRuleById(sh.modelRuleId), item.logoColorInput);
 
     // Slot is 'picture' (Logo / Sockliner) -> auto-extract dominant hex & build crisp Coloro Swatch Banner
     // unless user uploaded a raw custom image into pictureColor
@@ -8214,7 +8273,10 @@ body:has(.modal-backdrop:not(.hidden)) .toast-stack {
         const parsed = parseLogoColorwayText(item.logoColorInput, item.coverRemark);
         name = item.swatchMeta?.name || parsed.name;
         code = item.swatchMeta?.code !== undefined ? item.swatchMeta.code : parsed.code;
-        hex = normalizeHexColor(detectedHex || item.swatchMeta?.hex || parsed.fallbackHex, parsed.fallbackHex);
+        const knownCode = Boolean(code && window.lookupColoroByCode && window.lookupColoroByCode(code));
+        hex = knownCode
+          ? normalizeHexColor(window.lookupColoroByCode(code).hex, parsed.fallbackHex)
+          : normalizeHexColor(detectedHex || item.swatchMeta?.hex || parsed.fallbackHex, parsed.fallbackHex);
       } else if (nearestColoro) {
         name = nearestColoro.name;
         code = nearestColoro.code;
@@ -8597,7 +8659,9 @@ body:has(.modal-backdrop:not(.hidden)) .toast-stack {
     const parsed = parseLogoColorwayText(rawInput || defaultColorway);
     const first = list[0] || { label: '', name: parsed.name, code: parsed.code, hex: parsed.fallbackHex };
     // A sampled / picked hex only describes one color, so it only applies to a single-color swatch
-    const hex = list.length > 1
+    // A typed Coloro code the catalog knows decides the fill; otherwise use the color sampled from the logo
+    const knownCode = Boolean(first.code && window.lookupColoroByCode && window.lookupColoroByCode(first.code));
+    const hex = (list.length > 1 || knownCode)
       ? normalizeHexColor(first.hex, parsed.fallbackHex)
       : normalizeHexColor(stagedBatchArtwork.manualHex || stagedBatchArtwork.detectedHex || first.hex, first.hex);
     const colors = list.length > 1 ? list : [{ ...first, hex }];
@@ -8655,6 +8719,9 @@ body:has(.modal-backdrop:not(.hidden)) .toast-stack {
       stagedBatchArtwork.detectedColoro = null;
       stagedBatchArtwork.manualHex = null;
       refreshBatchArtworkPreviewUI();
+      logoMatchToken++;
+      logoModelMatches = [];
+      renderLogoModelMatches();
       return;
     }
 
@@ -8683,6 +8750,7 @@ body:has(.modal-backdrop:not(.hidden)) .toast-stack {
     refreshBatchArtworkPreviewUI();
     const spec = getActiveStagedSwatchSpec('RASPBERRY/147-64-24');
     showToast(`Logo staged — matched "${spec.name}"${spec.code ? ` (${spec.code})` : ''}`, 'success');
+    detectModelForStagedLogo(finalLogoUrl);
   }
 
   (function initBatchArtworkStagingEvents() {
@@ -8771,6 +8839,9 @@ body:has(.modal-backdrop:not(.hidden)) .toast-stack {
   // Assign 1st Picture (Auto Color Swatch) & 2nd Picture (Staged Logo or Auto Sketch) to lead pack rows
   function populateGeneratedItemsArtwork(itemsList, fallbackColorway, rule, sh) {
     const spec = getActiveStagedSwatchSpec(fallbackColorway);
+    if (stagedBatchArtwork.logoDataUrl && itemsList.length) {
+      rememberLogoForModel(stagedBatchArtwork.logoDataUrl, getRuleById(sh.modelRuleId), document.getElementById('batchLogoColorInput')?.value || fallbackColorway);
+    }
     const shouldAttachAutoSwatch = Boolean(stagedBatchArtwork.coloroCropDataUrl) || spec.hasStagedLogo || spec.hasExplicitInput || Boolean(stagedBatchArtwork.manualHex);
     const swatchDataUrl = shouldAttachAutoSwatch
       ? (stagedBatchArtwork.coloroCropDataUrl || generateColorSwatchDataUrl(spec.colors))
@@ -8786,7 +8857,9 @@ body:has(.modal-backdrop:not(.hidden)) .toast-stack {
         }
         if (stagedBatchArtwork.logoDataUrl) {
           it.picture = stagedBatchArtwork.logoDataUrl;
+          it.pictureIsSketch = false;
         } else {
+          it.pictureIsSketch = true;
           it.picture = generateSocklinerSketchDataUrl({
             process: it.process,
             coverRemark: it.coverRemark,
@@ -8797,6 +8870,283 @@ body:has(.modal-backdrop:not(.hidden)) .toast-stack {
       }
     });
   }
+
+  // ---- Logo memory: detect the model from a pasted logo ----
+  // Each time a logo is used on a row we keep a small fingerprint of it together with the
+  // sheet's Model Rule (in this browser, like Model Rules). Pasting a logo into the Quick Add
+  // box compares it with that memory; a logo can belong to several models, so the user picks.
+  const LOGO_LIBRARY_KEY = 'pwi_spp_sockliner_logo_library_v1';
+  const LOGO_LIBRARY_MAX = 200;
+  const LOGO_MATCH_MAX_DIST = 22;      // of 128 fingerprint bits
+  const LOGO_SAME_ENTRY_DIST = 6;      // closer than this = the same logo already remembered
+  let logoLibrary = (() => {
+    const raw = loadStoredJson(LOGO_LIBRARY_KEY, []);
+    return Array.isArray(raw) ? raw.filter(e => e && typeof e.h === 'string' && e.h.length === 32 && e.ruleId) : [];
+  })();
+  const fingerprintCache = new Map();
+
+  function saveLogoLibrary() {
+    logoLibrary.sort((a, b) => (b.t || 0) - (a.t || 0));
+    logoLibrary = logoLibrary.slice(0, LOGO_LIBRARY_MAX);
+    saveStoredJson(LOGO_LIBRARY_KEY, logoLibrary);
+  }
+
+  function loadImageEl(dataUrl) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = dataUrl;
+    });
+  }
+
+  // 128-bit fingerprint (horizontal + vertical gradient hash) of the logo's inked area,
+  // so padding, size and JPEG noise do not matter. Returns { h, ar, w, ht, thumb } or null.
+  async function computeLogoFingerprint(dataUrl) {
+    if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image')) return null;
+    if (fingerprintCache.has(dataUrl)) return fingerprintCache.get(dataUrl);
+    const img = await loadImageEl(dataUrl);
+    if (!img || !img.naturalWidth || !img.naturalHeight) return null;
+
+    const scale = Math.min(1, 320 / Math.max(img.naturalWidth, img.naturalHeight));
+    const W = Math.max(1, Math.round(img.naturalWidth * scale));
+    const H = Math.max(1, Math.round(img.naturalHeight * scale));
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(img, 0, 0, W, H);
+    const px = ctx.getImageData(0, 0, W, H).data;
+
+    // Bounding box of non-white pixels
+    let x0 = W, y0 = H, x1 = -1, y1 = -1;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const i = (y * W + x) * 4;
+        if (Math.min(px[i], px[i + 1], px[i + 2]) < 232) {
+          if (x < x0) x0 = x; if (x > x1) x1 = x;
+          if (y < y0) y0 = y; if (y > y1) y1 = y;
+        }
+      }
+    }
+    if (x1 - x0 < 6 || y1 - y0 < 6) return null;
+    const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+
+    const grid = (gw, gh) => {
+      const g = document.createElement('canvas');
+      g.width = gw * 8; g.height = gh * 8;
+      const gx = g.getContext('2d', { willReadFrequently: true });
+      gx.imageSmoothingEnabled = true;
+      gx.imageSmoothingQuality = 'high';
+      gx.drawImage(c, x0, y0, bw, bh, 0, 0, g.width, g.height);
+      const d = gx.getImageData(0, 0, g.width, g.height).data;
+      const out = new Float32Array(gw * gh);
+      for (let y = 0; y < g.height; y++) {
+        for (let x = 0; x < g.width; x++) {
+          const i = (y * g.width + x) * 4;
+          out[Math.floor(y / 8) * gw + Math.floor(x / 8)] += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        }
+      }
+      return out;
+    };
+    const bits = [];
+    const gh = grid(9, 8);
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) bits.push(gh[y * 9 + x] > gh[y * 9 + x + 1] ? 1 : 0);
+    const gv = grid(8, 9);
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) bits.push(gv[y * 8 + x] > gv[(y + 1) * 8 + x] ? 1 : 0);
+    let h = '';
+    for (let i = 0; i < 128; i += 4) h += ((bits[i] << 3) | (bits[i + 1] << 2) | (bits[i + 2] << 1) | bits[i + 3]).toString(16);
+
+    // Small thumbnail for the "used on" chooser
+    const tS = Math.min(1, 56 / Math.max(bw, bh));
+    const t = document.createElement('canvas');
+    t.width = Math.max(1, Math.round(bw * tS)); t.height = Math.max(1, Math.round(bh * tS));
+    const tx = t.getContext('2d');
+    tx.fillStyle = '#ffffff';
+    tx.fillRect(0, 0, t.width, t.height);
+    tx.drawImage(c, x0, y0, bw, bh, 0, 0, t.width, t.height);
+
+    const fp = { h, ar: bw / bh, w: img.naturalWidth, ht: img.naturalHeight, thumb: t.toDataURL('image/jpeg', 0.75) };
+    fingerprintCache.set(dataUrl, fp);
+    return fp;
+  }
+
+  function fingerprintDistance(a, b) {
+    let d = 0;
+    for (let i = 0; i < 32; i++) {
+      let x = parseInt(a[i], 16) ^ parseInt(b[i], 16);
+      while (x) { d += x & 1; x >>= 1; }
+    }
+    return d;
+  }
+
+  // Auto sketches made by this app are not logos: never remember them
+  function looksLikeAppSketch(fp) {
+    return fp && fp.w === 420 && (fp.ht === 390 || fp.ht === 240);
+  }
+
+  async function rememberLogoForModel(dataUrl, rule, colorway) {
+    if (!rule?.id) return false;
+    const fp = await computeLogoFingerprint(dataUrl);
+    if (!fp || looksLikeAppSketch(fp)) return false;
+    const existing = logoLibrary.find(e => e.ruleId === rule.id && fingerprintDistance(e.h, fp.h) <= LOGO_SAME_ENTRY_DIST);
+    const cw = String(colorway || '').trim().toUpperCase();
+    if (existing) {
+      existing.t = Date.now();
+      existing.model = rule.name;
+      if (cw && cw !== COLORWAY_TBD) existing.colorway = cw;
+    } else {
+      logoLibrary.push({ h: fp.h, ar: Math.round(fp.ar * 100) / 100, ruleId: rule.id, model: rule.name, colorway: cw && cw !== COLORWAY_TBD ? cw : '', thumb: fp.thumb, t: Date.now() });
+    }
+    saveLogoLibrary();
+    return true;
+  }
+
+  // Remember every row logo of these sheets (skips auto sketches and sheets without a real rule)
+  async function rememberWorkbookLogos(sheets, limit = 80) {
+    let n = 0;
+    for (const sh of sheets || []) {
+      const rule = appState.modelRules.find(r => r.id === sh.modelRuleId);
+      if (!rule) continue;
+      for (const it of sh.items || []) {
+        if (n >= limit) return;
+        if (!it.picture || it.pictureIsSketch) continue;
+        if (await rememberLogoForModel(it.picture, rule, it.logoColorInput)) n++;
+      }
+    }
+  }
+
+  // Models whose remembered logos look like this one, best first: [{ rule, dist, entry }]
+  async function findModelsForLogo(dataUrl) {
+    const fp = await computeLogoFingerprint(dataUrl);
+    if (!fp) return [];
+    const best = new Map();
+    for (const e of logoLibrary) {
+      const rule = appState.modelRules.find(r => r.id === e.ruleId)
+        || appState.modelRules.find(r => normRuleName(r.name) === normRuleName(e.model));
+      if (!rule) continue;
+      if (e.ar && (fp.ar / e.ar > 1.35 || e.ar / fp.ar > 1.35)) continue;
+      const dist = fingerprintDistance(e.h, fp.h);
+      if (dist > LOGO_MATCH_MAX_DIST) continue;
+      const prev = best.get(rule.id);
+      if (!prev || dist < prev.dist || (dist === prev.dist && (e.t || 0) > (prev.entry.t || 0))) best.set(rule.id, { rule, dist, entry: e });
+    }
+    return Array.from(best.values()).sort((a, b) => a.dist - b.dist || (b.entry.t || 0) - (a.entry.t || 0));
+  }
+
+  function buildSheetForRule(rule, curSheet) {
+    return {
+      id: 'sheet_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      name: rule.sheetTab || rule.name,
+      modelRuleId: rule.id,
+      showProcessInMidRow: false,
+      header: {
+        companyName: 'PT  PARKLAND WORLD INDONESIA',
+        companyAddr1: 'Jalan Lanud Gorda KM. 68 Desa Julang',
+        companyAddr2: 'Kecamatan Cikande Kabupaten Serang',
+        companyTel: 'Telp. (0254) 402-301~303, Fax (0254) 402 304',
+        date: localISO(0),
+        requestBy: curSheet?.header?.requestBy || safeGetRawStorage(STORAGE_KEYS.REQUESTER) || 'BRIAN TRI',
+        model: rule.name,
+        stage: curSheet?.header?.stage || 'GTM 2',
+        season: curSheet?.header?.season || 'S1-28',
+        department: 'DEVELOPMENT - NEW BALANCE',
+        xfd: localISO(7)
+      },
+      items: []
+    };
+  }
+
+  // Use this model for the logo: an empty sheet switches model; a sheet that already has rows
+  // of another model is left alone and we go to (or open) a tab for the chosen model.
+  function useModelForStagedLogo(ruleId, { auto = false } = {}) {
+    const rule = appState.modelRules.find(r => r.id === ruleId);
+    const sh = getActiveSheet();
+    if (!rule || !sh) return;
+    const match = logoModelMatches.find(m => m.rule.id === ruleId);
+    const colorInp = document.getElementById('batchLogoColorInput');
+    const fillColorway = () => {
+      if (colorInp && !colorInp.value.trim() && match?.entry?.colorway) {
+        colorInp.value = match.entry.colorway;
+        refreshBatchArtworkPreviewUI();
+      }
+    };
+    if (sh.modelRuleId === rule.id) {
+      fillColorway();
+      renderLogoModelMatches();
+      return;
+    }
+    const snap = snapshotWorkbook();
+    let msg;
+    if (!(sh.items || []).length) {
+      sh.modelRuleId = rule.id;
+      sh.header.model = rule.name;
+      sh.name = rule.sheetTab || rule.name;
+      msg = `${auto ? 'Logo matched' : 'Using'} model "${rule.name}" on this sheet`;
+    } else {
+      const tabIdx = appState.sheets.findIndex(s => s.modelRuleId === rule.id);
+      if (tabIdx >= 0) {
+        appState.activeSheetIdx = tabIdx;
+        msg = `${auto ? 'Logo matched' : 'Using'} "${rule.name}" — switched to its tab`;
+      } else {
+        appState.sheets.push(buildSheetForRule(rule, sh));
+        appState.activeSheetIdx = appState.sheets.length - 1;
+        msg = `${auto ? 'Logo matched' : 'Using'} "${rule.name}" — opened a new tab for it`;
+      }
+    }
+    fillColorway();
+    renderAll();
+    renderLogoModelMatches();
+    offerUndo(msg, snap, 'success');
+  }
+
+  let logoModelMatches = [];
+  let logoMatchToken = 0;
+
+  function renderLogoModelMatches() {
+    const box = document.getElementById('logoModelMatchBox');
+    if (!box) return;
+    if (!logoModelMatches.length || !stagedBatchArtwork.logoDataUrl) {
+      box.classList.add('hidden');
+      box.innerHTML = '';
+      return;
+    }
+    const activeId = getActiveSheet()?.modelRuleId;
+    box.innerHTML = `
+      <span class="logo-match-title">${logoModelMatches.length > 1 ? 'Logo used on these models — pick one:' : 'Logo used before on:'}</span>
+      ${logoModelMatches.map(m => `
+        <button type="button" class="logo-match-chip${m.rule.id === activeId ? ' is-active' : ''}" data-logo-match-rule="${escHtml(m.rule.id)}"
+          title="${escHtml(m.entry.colorway ? `Last colorway: ${m.entry.colorway}` : m.rule.name)}">
+          ${m.entry.thumb ? `<img src="${escHtml(m.entry.thumb)}" alt="" />` : ''}
+          <span>${escHtml(m.rule.name)}</span>${m.rule.id === activeId ? '<span class="logo-match-check">✓</span>' : ''}
+        </button>`).join('')}
+      <button type="button" class="logo-match-dismiss" data-logo-match-dismiss title="Hide">✕</button>`;
+    box.classList.remove('hidden');
+  }
+
+  async function detectModelForStagedLogo(dataUrl) {
+    const token = ++logoMatchToken;
+    logoModelMatches = [];
+    renderLogoModelMatches();
+    if (!dataUrl || !logoLibrary.length) return;
+    const matches = await findModelsForLogo(dataUrl);
+    if (token !== logoMatchToken || stagedBatchArtwork.logoDataUrl !== dataUrl) return;
+    logoModelMatches = matches;
+    renderLogoModelMatches();
+    // One model: use it right away (with Undo). Several: the user picks from the chips.
+    if (matches.length === 1) useModelForStagedLogo(matches[0].rule.id, { auto: true });
+  }
+
+  document.getElementById('logoModelMatchBox')?.addEventListener('click', (e) => {
+    if (e.target.closest('[data-logo-match-dismiss]')) {
+      logoModelMatches = [];
+      renderLogoModelMatches();
+      return;
+    }
+    const chip = e.target.closest('[data-logo-match-rule]');
+    if (chip) useModelForStagedLogo(chip.dataset.logoMatchRule);
+  });
 
   // ---- Inline Sheet Color Swatch Editor Popover ----
   let activeSwatchEditIdx = null;
@@ -9430,6 +9780,7 @@ body:has(.modal-backdrop:not(.hidden)) .toast-stack {
       fnInp.value = file.name;
       fnInp.dataset.userEdited = '1';
       renderAll();
+      rememberWorkbookLogos(sheets.filter(sh => !unmatchedSheets.includes(sh)));
       const total = sheets.reduce((s, sh) => s + sh.items.length, 0);
       const importMsg = `Imported "${file.name}" (${sheets.length} sheet(s), ${total} items)!`;
       if (undoSnap) offerUndo(importMsg, undoSnap, 'success');
@@ -10195,6 +10546,7 @@ body:has(.modal-backdrop:not(.hidden)) .toast-stack {
       return {
         sheetName: sh.name,
         sheetRef: linkSheets.includes(sh) ? sh : null,
+        sourceItems: sh.items || [],
         name: res.rule ? res.rule.name : '',
         include: Boolean(res.rule),
         rule: res.rule,
@@ -10248,6 +10600,7 @@ body:has(.modal-backdrop:not(.hidden)) .toast-stack {
       sheetRules: appState.sheets.map(sh => [sh, sh.modelRuleId])
     };
     let created = 0, updated = 0, firstId = null;
+    const logoSources = [];
     chosen.forEach((c, i) => {
       const name = normRuleName(c.name);
       const learned = { ...deepClone(c.rule), name };
@@ -10264,11 +10617,14 @@ body:has(.modal-backdrop:not(.hidden)) .toast-stack {
       }
       registerLearnedMaterials(rule);
       if (c.sheetRef && appState.sheets.includes(c.sheetRef)) c.sheetRef.modelRuleId = rule.id;
+      logoSources.push({ modelRuleId: rule.id, items: c.sourceItems || [] });
       if (!firstId) firstId = rule.id;
     });
     appState.modelRules = sanitizeModelRules(appState.modelRules);
     saveStoredJson(STORAGE_KEYS.MODEL_RULES, appState.modelRules);
     closeLearnRuleModal();
+    // The file's logos now belong to these models, so pasting one later can find its model
+    rememberWorkbookLogos(logoSources);
     if (!document.getElementById('modelRulesModal').classList.contains('hidden')) {
       appState.editingRuleId = firstId;
       populateModelRulesModal();
@@ -11383,7 +11739,10 @@ try {
 
   appState.activeSheetIdx = 0;
   renderAll();
-  restoreDraftOnBoot();
+  // Restore the draft, then remember the logos already in it (fills the logo memory for existing work)
+  Promise.resolve(restoreDraftOnBoot()).finally(() => {
+    setTimeout(() => rememberWorkbookLogos(appState.sheets, 40), 1500);
+  });
 })();
 </script>
 </body>
