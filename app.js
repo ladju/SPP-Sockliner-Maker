@@ -2864,7 +2864,8 @@
       }
     }
 
-    rememberLogoForModel(item.picture, getRuleById(sh.modelRuleId), item.logoColorInput);
+    rememberLogoForModel(item.picture, getRuleById(sh.modelRuleId));
+    if (dataUrl !== item.picture) rememberLogoForModel(dataUrl, getRuleById(sh.modelRuleId));
 
     // Slot is 'picture' (Logo / Sockliner) -> auto-extract dominant hex & build crisp Coloro Swatch Banner
     // unless user uploaded a raw custom image into pictureColor
@@ -3334,6 +3335,7 @@
     if (!dataUrl) {
       stagedBatchArtwork.coloroCropDataUrl = null;
       stagedBatchArtwork.logoDataUrl = null;
+      stagedBatchArtwork.pastedDataUrl = null;
       stagedBatchArtwork.detectedHex = null;
       stagedBatchArtwork.detectedColoro = null;
       stagedBatchArtwork.manualHex = null;
@@ -3360,6 +3362,8 @@
     }
 
     stagedBatchArtwork.logoDataUrl = finalLogoUrl;
+    // the image exactly as pasted: the crop above can cut a plain logo differently each time
+    stagedBatchArtwork.pastedDataUrl = dataUrl;
     const hex = croppedSwatchHex || await extractDominantLogoHexFromDataUrl(finalLogoUrl);
     stagedBatchArtwork.detectedHex = hex;
     stagedBatchArtwork.detectedColoro = (hex && window.lookupNearestColoroByHex)
@@ -3369,7 +3373,7 @@
     refreshBatchArtworkPreviewUI();
     const spec = getActiveStagedSwatchSpec('RASPBERRY/147-64-24');
     showToast(`Logo staged — matched "${spec.name}"${spec.code ? ` (${spec.code})` : ''}`, 'success');
-    detectModelForStagedLogo(finalLogoUrl);
+    detectModelForStagedLogo(finalLogoUrl, dataUrl);
   }
 
   (function initBatchArtworkStagingEvents() {
@@ -3459,7 +3463,11 @@
   function populateGeneratedItemsArtwork(itemsList, fallbackColorway, rule, sh) {
     const spec = getActiveStagedSwatchSpec(fallbackColorway);
     if (stagedBatchArtwork.logoDataUrl && itemsList.length) {
-      rememberLogoForModel(stagedBatchArtwork.logoDataUrl, getRuleById(sh.modelRuleId), document.getElementById('batchLogoColorInput')?.value || fallbackColorway);
+      const rule = getRuleById(sh.modelRuleId);
+      rememberLogoForModel(stagedBatchArtwork.logoDataUrl, rule);
+      if (stagedBatchArtwork.pastedDataUrl && stagedBatchArtwork.pastedDataUrl !== stagedBatchArtwork.logoDataUrl) {
+        rememberLogoForModel(stagedBatchArtwork.pastedDataUrl, rule);
+      }
     }
     const shouldAttachAutoSwatch = Boolean(stagedBatchArtwork.coloroCropDataUrl) || spec.hasStagedLogo || spec.hasExplicitInput || Boolean(stagedBatchArtwork.manualHex);
     const swatchDataUrl = shouldAttachAutoSwatch
@@ -3494,13 +3502,15 @@
   // Each time a logo is used on a row we keep a small fingerprint of it together with the
   // sheet's Model Rule (in this browser, like Model Rules). Pasting a logo into the Quick Add
   // box compares it with that memory; a logo can belong to several models, so the user picks.
-  const LOGO_LIBRARY_KEY = 'pwi_spp_sockliner_logo_library_v1';
+  const LOGO_LIBRARY_KEY = 'pwi_spp_sockliner_logo_library_v2'; // v2: design-only fingerprints
   const LOGO_LIBRARY_MAX = 200;
-  const LOGO_MATCH_MAX_DIST = 30;      // of 128 fingerprint bits (same logo ~0-25, different logos ~45+)
-  const LOGO_SAME_ENTRY_DIST = 6;      // closer than this = the same logo already remembered
+  const LOGO_FP_GRID = 32;             // design picture of 32 x 32 shades
+  const LOGO_MATCH_MAX_DIST = 6;       // average shade difference in %: same design ~1-5, other designs ~8+
+  const LOGO_SAME_ENTRY_DIST = 2;      // closer than this = the same logo already remembered
+  try { localStorage.removeItem('pwi_spp_sockliner_logo_library_v1'); } catch (e) { /* old brightness-based memory */ }
   let logoLibrary = (() => {
     const raw = loadStoredJson(LOGO_LIBRARY_KEY, []);
-    return Array.isArray(raw) ? raw.filter(e => e && typeof e.h === 'string' && e.h.length === 32 && e.ruleId) : [];
+    return Array.isArray(raw) ? raw.filter(e => e && typeof e.h === 'string' && e.h.length === LOGO_FP_GRID * LOGO_FP_GRID && e.ruleId) : [];
   })();
   const fingerprintCache = new Map();
 
@@ -3541,16 +3551,49 @@
     const img = await loadImageEl(dataUrl);
     if (!img || !img.naturalWidth || !img.naturalHeight) return [];
     const list = [];
+    const bg = detectLogoBackground(img);
     for (let a = 0; a < 360; a += LOGO_ROTATE_STEP) {
-      const fp = fingerprintFromImage(img, a, false, LOGO_FP_SIDE);
+      const fp = fingerprintFromImage(img, a, false, LOGO_FP_SIDE, bg);
       if (fp) list.push(fp);
     }
-    rotatedFingerprintCache.clear();
+    if (rotatedFingerprintCache.size >= 4) rotatedFingerprintCache.delete(rotatedFingerprintCache.keys().next().value);
     rotatedFingerprintCache.set(dataUrl, list);
     return list;
   }
 
-  function fingerprintFromImage(img, angleDeg = 0, withThumb = false, maxSide = 320) {
+  // Background color of a logo image: the most common color along its edges (white, black, any color)
+  function detectLogoBackground(img) {
+    const scale = Math.min(1, 200 / Math.max(img.naturalWidth, img.naturalHeight));
+    const W = Math.max(1, Math.round(img.naturalWidth * scale));
+    const H = Math.max(1, Math.round(img.naturalHeight * scale));
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(img, 0, 0, W, H);
+    const d = ctx.getImageData(0, 0, W, H).data;
+    const buckets = new Map();
+    const add = (x, y) => {
+      const i = (y * W + x) * 4;
+      const key = (d[i] >> 5) * 64 + (d[i + 1] >> 5) * 8 + (d[i + 2] >> 5);
+      const b = buckets.get(key) || { n: 0, r: 0, g: 0, b: 0 };
+      b.n++; b.r += d[i]; b.g += d[i + 1]; b.b += d[i + 2];
+      buckets.set(key, b);
+    };
+    for (let x = 0; x < W; x++) { add(x, 0); add(x, H - 1); }
+    for (let y = 0; y < H; y++) { add(0, y); add(W - 1, y); }
+    let top = null;
+    buckets.forEach(b => { if (!top || b.n > top.n) top = b; });
+    return top ? [Math.round(top.r / top.n), Math.round(top.g / top.n), Math.round(top.b / top.n)] : [255, 255, 255];
+  }
+
+  // The fingerprint reads only the logo's DESIGN, never its colors: every pixel that differs from
+  // the background is "logo", and lines where one color meets another are kept as inner detail.
+  // So the same artwork in any colorway (or light-on-dark) gives the same fingerprint.
+  function fingerprintFromImage(img, angleDeg = 0, withThumb = false, maxSide = 320, bgRgb = null) {
+    const bgc = bgRgb || detectLogoBackground(img);
+    const bgCss = `rgb(${bgc[0]},${bgc[1]},${bgc[2]})`;
     const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
     const iw = Math.max(1, Math.round(img.naturalWidth * scale));
     const ih = Math.max(1, Math.round(img.naturalHeight * scale));
@@ -3560,10 +3603,10 @@
     const c = document.createElement('canvas');
     c.width = W; c.height = H;
     const ctx = c.getContext('2d', { willReadFrequently: true });
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = bgCss;
     ctx.fillRect(0, 0, W, H);
     if (angleDeg) {
-      // white under the image so the rotated corners stay "background"
+      // background color under the image so the rotated corners stay "background"
       ctx.save();
       ctx.translate(W / 2, H / 2);
       ctx.rotate(rad);
@@ -3575,12 +3618,15 @@
     }
     const px = ctx.getImageData(0, 0, W, H).data;
 
-    // Bounding box of non-white pixels
+    // Logo pixels = anything clearly different from the background; bounding box of those
+    const ink = new Uint8Array(W * H);
     let x0 = W, y0 = H, x1 = -1, y1 = -1;
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         const i = (y * W + x) * 4;
-        if (Math.min(px[i], px[i + 1], px[i + 2]) < 232) {
+        const dr = px[i] - bgc[0], dg = px[i + 1] - bgc[1], db = px[i + 2] - bgc[2];
+        if (dr * dr + dg * dg + db * db > 3600) {
+          ink[y * W + x] = 1;
           if (x < x0) x0 = x; if (x > x1) x1 = x;
           if (y < y0) y0 = y; if (y > y1) y1 = y;
         }
@@ -3589,30 +3635,90 @@
     if (x1 - x0 < 6 || y1 - y0 < 6) return null;
     const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
 
+    // Design map without colors: the logo's colored parts are found, then shaded by SIZE
+    // (biggest part darkest), so the same artwork in any colorway gives the same picture.
+    const bins = new Map();
+    let inkCount = 0;
+    for (let k = 0; k < W * H; k++) {
+      if (!ink[k]) continue;
+      inkCount++;
+      const i = k * 4;
+      const key = (px[i] >> 5) * 64 + (px[i + 1] >> 5) * 8 + (px[i + 2] >> 5);
+      const bn = bins.get(key) || { n: 0, r: 0, g: 0, b: 0 };
+      bn.n++; bn.r += px[i]; bn.g += px[i + 1]; bn.b += px[i + 2];
+      bins.set(key, bn);
+    }
+    const parts = [];
+    Array.from(bins.values()).sort((a, b) => b.n - a.n).forEach(bn => {
+      if (bn.n < inkCount * 0.04 || parts.length >= 4) return;
+      const col = [bn.r / bn.n, bn.g / bn.n, bn.b / bn.n];
+      const same = parts.find(pt => (pt.col[0] - col[0]) ** 2 + (pt.col[1] - col[1]) ** 2 + (pt.col[2] - col[2]) ** 2 < 3600);
+      if (!same) parts.push({ col, n: 0 });
+    });
+    if (!parts.length) parts.push({ col: [0, 0, 0], n: 0 });
+    const partOf = new Int8Array(W * H).fill(-1);
+    for (let k = 0; k < W * H; k++) {
+      if (!ink[k]) continue;
+      const i = k * 4;
+      let bestP = 0, bestD = Infinity;
+      parts.forEach((pt, pi) => {
+        const d = (px[i] - pt.col[0]) ** 2 + (px[i + 1] - pt.col[1]) ** 2 + (px[i + 2] - pt.col[2]) ** 2;
+        if (d < bestD) { bestD = d; bestP = pi; }
+      });
+      partOf[k] = bestP;
+      parts[bestP].n++;
+    }
+    const SHADES = [0, 150, 85, 205];
+    const shadeOfPart = new Array(parts.length);
+    parts.map((pt, pi) => [pt.n, pi]).sort((a, b) => b[0] - a[0]).forEach(([, pi], rank) => { shadeOfPart[pi] = SHADES[rank]; });
+
+    const sc = document.createElement('canvas');
+    sc.width = W; sc.height = H;
+    const sctx = sc.getContext('2d');
+    const map = sctx.createImageData(W, H);
+    const md = map.data;
+    for (let k = 0; k < W * H; k++) {
+      const v = partOf[k] < 0 ? 255 : shadeOfPart[partOf[k]];
+      const o = k * 4;
+      md[o] = md[o + 1] = md[o + 2] = v;
+      md[o + 3] = 255;
+    }
+    sctx.putImageData(map, 0, 0);
+
     const grid = (gw, gh) => {
       const g = document.createElement('canvas');
-      g.width = gw * 8; g.height = gh * 8;
+      g.width = gw * 4; g.height = gh * 4;
       const gx = g.getContext('2d', { willReadFrequently: true });
       gx.imageSmoothingEnabled = true;
       gx.imageSmoothingQuality = 'high';
-      gx.drawImage(c, x0, y0, bw, bh, 0, 0, g.width, g.height);
+      gx.drawImage(sc, x0, y0, bw, bh, 0, 0, g.width, g.height);
       const d = gx.getImageData(0, 0, g.width, g.height).data;
       const out = new Float32Array(gw * gh);
       for (let y = 0; y < g.height; y++) {
         for (let x = 0; x < g.width; x++) {
           const i = (y * g.width + x) * 4;
-          out[Math.floor(y / 8) * gw + Math.floor(x / 8)] += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+          out[Math.floor(y / 4) * gw + Math.floor(x / 4)] += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
         }
       }
       return out;
     };
-    const bits = [];
-    const gh = grid(9, 8);
-    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) bits.push(gh[y * 9 + x] > gh[y * 9 + x + 1] ? 1 : 0);
-    const gv = grid(8, 9);
-    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) bits.push(gv[y * 8 + x] > gv[(y + 1) * 8 + x] ? 1 : 0);
-    let h = '';
-    for (let i = 0; i < 128; i += 4) h += ((bits[i] << 3) | (bits[i + 1] << 2) | (bits[i + 2] << 1) | bits[i + 3]).toString(16);
+    // Small blurred picture of the design (24 x 24 shades 0-15), stored as hex text
+    const G = LOGO_FP_GRID;
+    const cells = grid(G, G);
+    const full = 16 * 255;
+    const dark = Array.from(cells, v => 1 - v / full);
+    const blurred = dark.map((_, k) => {
+      const cx = k % G, cy = Math.floor(k / G);
+      let sum = 0, n = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const x = cx + dx, y = cy + dy;
+        if (x < 0 || y < 0 || x >= G || y >= G) continue;
+        const w = (dx === 0 && dy === 0) ? 4 : (dx === 0 || dy === 0) ? 2 : 1;
+        sum += dark[y * G + x] * w; n += w;
+      }
+      return sum / n;
+    });
+    const h = blurred.map(v => Math.max(0, Math.min(15, Math.round(v * 15))).toString(16)).join('');
 
     if (!withThumb) return { h, ar: bw / bh };
 
@@ -3621,20 +3727,45 @@
     const t = document.createElement('canvas');
     t.width = Math.max(1, Math.round(bw * tS)); t.height = Math.max(1, Math.round(bh * tS));
     const tx = t.getContext('2d');
-    tx.fillStyle = '#ffffff';
+    tx.fillStyle = bgCss;
     tx.fillRect(0, 0, t.width, t.height);
     tx.drawImage(c, x0, y0, bw, bh, 0, 0, t.width, t.height);
 
     return { h, ar: bw / bh, w: img.naturalWidth, ht: img.naturalHeight, thumb: t.toDataURL('image/jpeg', 0.75) };
   }
 
-  function fingerprintDistance(a, b) {
-    let d = 0;
-    for (let i = 0; i < 32; i++) {
-      let x = parseInt(a[i], 16) ^ parseInt(b[i], 16);
-      while (x) { d += x & 1; x >>= 1; }
+  // How different two design pictures are: average shade difference (0 = identical, 100 = opposite).
+  // With shift, the pictures may also be moved by one cell to absorb small crop differences.
+  function fingerprintDistance(a, b, shift = false) {
+    if (a.length !== b.length) return Infinity;
+    const G = LOGO_FP_GRID;
+    const av = fpValues(a), bv = fpValues(b);
+    let best = Infinity;
+    const range = shift ? [-1, 0, 1] : [0];
+    for (const dy of range) for (const dx of range) {
+      let sum = 0, n = 0;
+      for (let y = Math.max(0, dy); y < G + Math.min(0, dy); y++) {
+        for (let x = Math.max(0, dx); x < G + Math.min(0, dx); x++) {
+          sum += Math.abs(av[y * G + x] - bv[(y - dy) * G + (x - dx)]);
+          n++;
+        }
+      }
+      const d = (sum / n) * (100 / 15);
+      if (d < best) best = d;
     }
-    return d;
+    return Math.round(best * 10) / 10;
+  }
+
+  const fpValueCache = new Map();
+  function fpValues(h) {
+    let v = fpValueCache.get(h);
+    if (!v) {
+      v = new Uint8Array(h.length);
+      for (let i = 0; i < h.length; i++) v[i] = parseInt(h[i], 16);
+      if (fpValueCache.size > 2000) fpValueCache.clear();
+      fpValueCache.set(h, v);
+    }
+    return v;
   }
 
   // Auto sketches made by this app are not logos: never remember them
@@ -3642,18 +3773,16 @@
     return fp && fp.w === 420 && (fp.ht === 390 || fp.ht === 240);
   }
 
-  async function rememberLogoForModel(dataUrl, rule, colorway) {
+  async function rememberLogoForModel(dataUrl, rule) {
     if (!rule?.id) return false;
     const fp = await computeLogoFingerprint(dataUrl);
     if (!fp || looksLikeAppSketch(fp)) return false;
     const existing = logoLibrary.find(e => e.ruleId === rule.id && fingerprintDistance(e.h, fp.h) <= LOGO_SAME_ENTRY_DIST);
-    const cw = String(colorway || '').trim().toUpperCase();
     if (existing) {
       existing.t = Date.now();
       existing.model = rule.name;
-      if (cw && cw !== COLORWAY_TBD) existing.colorway = cw;
     } else {
-      logoLibrary.push({ h: fp.h, ar: Math.round(fp.ar * 100) / 100, ruleId: rule.id, model: rule.name, colorway: cw && cw !== COLORWAY_TBD ? cw : '', thumb: fp.thumb, t: Date.now() });
+      logoLibrary.push({ h: fp.h, ar: Math.round(fp.ar * 100) / 100, ruleId: rule.id, model: rule.name, thumb: fp.thumb, t: Date.now() });
     }
     saveLogoLibrary();
     return true;
@@ -3668,24 +3797,34 @@
       for (const it of sh.items || []) {
         if (n >= limit) return;
         if (!it.picture || it.pictureIsSketch) continue;
-        if (await rememberLogoForModel(it.picture, rule, it.logoColorInput)) n++;
+        if (await rememberLogoForModel(it.picture, rule)) n++;
       }
     }
   }
 
   // Models whose remembered logos look like this one, best first: [{ rule, dist, entry }]
-  async function findModelsForLogo(dataUrl) {
-    const fps = await computeRotatedFingerprints(dataUrl);
+  // dataUrls: the image as pasted and, if the logo box cropped it, the cropped version too
+  async function findModelsForLogo(dataUrls) {
+    const fps = [];
+    for (const u of new Set((Array.isArray(dataUrls) ? dataUrls : [dataUrls]).filter(Boolean))) {
+      fps.push(...await computeRotatedFingerprints(u));
+    }
     if (!fps.length) return [];
     const best = new Map();
     for (const e of logoLibrary) {
       const rule = appState.modelRules.find(r => r.id === e.ruleId)
         || appState.modelRules.find(r => normRuleName(r.name) === normRuleName(e.model));
       if (!rule) continue;
-      let dist = Infinity;
+      // best angles without shifting, then allow one-cell shifts on the closest few
+      const scored = [];
       for (const fp of fps) {
         if (e.ar && (fp.ar / e.ar > 1.35 || e.ar / fp.ar > 1.35)) continue;
-        const d = fingerprintDistance(e.h, fp.h);
+        scored.push([fingerprintDistance(e.h, fp.h), fp]);
+      }
+      scored.sort((x, y) => x[0] - y[0]);
+      let dist = Infinity;
+      for (const [, fp] of scored.slice(0, 4)) {
+        const d = fingerprintDistance(e.h, fp.h, true);
         if (d < dist) dist = d;
       }
       if (dist > LOGO_MATCH_MAX_DIST) continue;
@@ -3724,16 +3863,8 @@
     const rule = appState.modelRules.find(r => r.id === ruleId);
     const sh = getActiveSheet();
     if (!rule || !sh) return;
-    const match = logoModelMatches.find(m => m.rule.id === ruleId);
-    const colorInp = document.getElementById('batchLogoColorInput');
-    const fillColorway = () => {
-      if (colorInp && !colorInp.value.trim() && match?.entry?.colorway) {
-        colorInp.value = match.entry.colorway;
-        refreshBatchArtworkPreviewUI();
-      }
-    };
+    // Colors change from season to season, so only the model is taken from the match, never a colorway
     if (sh.modelRuleId === rule.id) {
-      fillColorway();
       renderLogoModelMatches();
       return;
     }
@@ -3755,7 +3886,6 @@
         msg = `${auto ? 'Logo matched' : 'Using'} "${rule.name}" — opened a new tab for it`;
       }
     }
-    fillColorway();
     renderAll();
     renderLogoModelMatches();
     offerUndo(msg, snap, 'success');
@@ -3777,7 +3907,7 @@
       <span class="logo-match-title">${logoModelMatches.length > 1 ? 'Logo used on these models — pick one:' : 'Logo used before on:'}</span>
       ${logoModelMatches.map(m => `
         <button type="button" class="logo-match-chip${m.rule.id === activeId ? ' is-active' : ''}" data-logo-match-rule="${escHtml(m.rule.id)}"
-          title="${escHtml(m.entry.colorway ? `Last colorway: ${m.entry.colorway}` : m.rule.name)}">
+          title="${escHtml(`Use model ${m.rule.name}`)}">
           ${m.entry.thumb ? `<img src="${escHtml(m.entry.thumb)}" alt="" />` : ''}
           <span>${escHtml(m.rule.name)}</span>${m.rule.id === activeId ? '<span class="logo-match-check">✓</span>' : ''}
         </button>`).join('')}
@@ -3785,12 +3915,12 @@
     box.classList.remove('hidden');
   }
 
-  async function detectModelForStagedLogo(dataUrl) {
+  async function detectModelForStagedLogo(dataUrl, pastedDataUrl) {
     const token = ++logoMatchToken;
     logoModelMatches = [];
     renderLogoModelMatches();
     if (!dataUrl || !logoLibrary.length) return;
-    const matches = await findModelsForLogo(dataUrl);
+    const matches = await findModelsForLogo([pastedDataUrl, dataUrl]);
     if (token !== logoMatchToken || stagedBatchArtwork.logoDataUrl !== dataUrl) return;
     logoModelMatches = matches;
     renderLogoModelMatches();
@@ -4352,6 +4482,7 @@
       stagedBatchArtwork.coloroCropDataUrl = parsed.coloroSwatchDataUrl || null;
       if (parsed.logoDataUrl) {
         stagedBatchArtwork.logoDataUrl = parsed.logoDataUrl;
+        stagedBatchArtwork.pastedDataUrl = null;
         if (!parsed.suggestedHex) {
           const sampled = await extractDominantLogoHexFromDataUrl(parsed.logoDataUrl);
           if (sampled) stagedBatchArtwork.detectedHex = sampled;
