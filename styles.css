@@ -2347,3 +2347,16 @@ body:has(.modal-backdrop:not(.hidden)) .toast-stack {
   /* icon-only Rules / Logos buttons so the model box fits a phone screen */
   .nav-rules-gear-btn span { display: none; }
 }
+
+/* Team sync status pill (only shown when cloud-config.js is filled in) */
+.status-pill-cloud {
+  background: rgba(34, 197, 94, 0.14);
+  color: #bbf7d0;
+  border: 1px solid rgba(34, 197, 94, 0.35);
+  cursor: help;
+  text-transform: none;
+  letter-spacing: 0.01em;
+}
+.status-pill-cloud.hidden { display: none; }
+.status-pill-cloud.is-busy { color: #fde68a; border-color: rgba(250, 204, 21, 0.35); background: rgba(250, 204, 21, 0.1); }
+.status-pill-cloud.is-error { color: #fecaca; border-color: rgba(248, 113, 113, 0.45); background: rgba(248, 113, 113, 0.12); }

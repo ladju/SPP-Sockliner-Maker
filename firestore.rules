@@ -1,0 +1,45 @@
+rules_version = '2';
+
+// Firestore security rules for SPP Sockliner Maker team sync.
+// Paste this into Firebase console > Firestore Database > Rules, then click Publish.
+//
+// No login: anyone with the site link can read and write, but only in the app's own
+// format and size. Nothing can be removed for good: a delete is saved as deleted = true.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Saved logos (design fingerprint + small thumbnail), one document per logo copy
+    match /logos/{logoId} {
+      allow read: if true;
+      allow create, update: if logoId.size() <= 80
+        && request.resource.data.keys().hasOnly(['gid', 'h', 'ar', 'model', 'thumb', 't', 'st', 'deleted'])
+        && request.resource.data.gid is string && request.resource.data.gid.size() <= 80
+        && request.resource.data.h is string && request.resource.data.h.size() <= 2048
+        && request.resource.data.ar is number
+        && request.resource.data.model is string && request.resource.data.model.size() <= 120
+        && request.resource.data.thumb is string && request.resource.data.thumb.size() <= 60000
+        && request.resource.data.t is int
+        && request.resource.data.deleted is bool
+        && request.resource.data.st == request.time;
+      allow delete: if false;
+    }
+
+    // Model Rules, one document per model (document id = model name in a safe form)
+    match /modelRules/{ruleKey} {
+      allow read: if true;
+      allow create, update: if ruleKey.size() <= 120
+        && request.resource.data.keys().hasOnly(['name', 'data', 't', 'st', 'deleted'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 120
+        && request.resource.data.data is string && request.resource.data.data.size() <= 50000
+        && request.resource.data.t is int
+        && request.resource.data.deleted is bool
+        && request.resource.data.st == request.time;
+      allow delete: if false;
+    }
+
+    // Everything else is closed
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
