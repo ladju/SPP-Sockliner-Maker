@@ -2252,3 +2252,98 @@ body:has(.modal-backdrop:not(.hidden)) .toast-stack {
   cursor: pointer;
   font-size: 12px;
 }
+
+/* Logo Library screen */
+.logo-lib-window { max-width: 900px; }
+.logo-lib-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.logo-lib-add-zone {
+  flex: 1;
+  min-width: 260px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1.5px dashed #94a3b8;
+  border-radius: 10px;
+  background: #f8fafc;
+  font-size: 12px;
+  color: #475569;
+  cursor: pointer;
+}
+.logo-lib-add-zone:focus { outline: 2px solid #2563eb; outline-offset: 1px; background: #eff6ff; }
+.logo-lib-add-zone.drag-active { border-color: #2563eb; background: #eff6ff; }
+.logo-lib-add-zone strong { color: #0f172a; }
+.logo-lib-model-sel { width: auto; min-width: 160px; }
+.logo-lib-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 28px 16px;
+  text-align: center;
+  color: #64748b;
+  font-size: 12.5px;
+}
+.logo-lib-empty strong { color: #0f172a; font-size: 13.5px; }
+.logo-lib-section { margin-bottom: 18px; }
+.logo-lib-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid #e2e8f0;
+}
+.logo-lib-section-head h4 { margin: 0; font-size: 13.5px; color: #0f172a; }
+.logo-lib-count { font-weight: 500; color: #64748b; font-size: 12px; margin-left: 6px; }
+.logo-lib-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+.logo-lib-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #fff;
+}
+.logo-lib-thumb {
+  height: 96px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  border: 1px solid #f1f5f9;
+  border-radius: 6px;
+}
+.logo-lib-thumb img { max-width: 100%; max-height: 92px; object-fit: contain; }
+.logo-lib-meta { font-size: 11px; color: #64748b; }
+.logo-lib-actions { display: flex; gap: 6px; align-items: center; }
+.logo-lib-actions .logo-lib-label { font-size: 10.5px; font-weight: 700; color: #64748b; text-transform: uppercase; }
+.logo-lib-move { flex: 1; min-width: 0; padding: 3px 6px; font-size: 11.5px; }
+.logo-match-manage {
+  border: none;
+  background: transparent;
+  color: #1d4ed8;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+  margin-left: auto;
+}
+.logo-match-manage + .logo-match-dismiss { margin-left: 0; }
+
+@media (max-width: 520px) {
+  /* icon-only Rules / Logos buttons so the model box fits a phone screen */
+  .nav-rules-gear-btn span { display: none; }
+}
