@@ -3899,12 +3899,14 @@
       const buf = await file.arrayBuffer();
       const sheets = await window.importSppXlsxBuffer(buf);
       // Link each imported sheet to best matching Model Rule
+      const unmatchedSheets = [];
       sheets.forEach(sh => {
-        const match = appState.modelRules.find(r =>
+        const exact = appState.modelRules.find(r =>
           r.name.toUpperCase() === (sh.header.model || sh.name).toUpperCase() ||
           sh.name.toUpperCase().includes(r.name.toUpperCase())
-        ) || appState.modelRules[0];
-        sh.modelRuleId = match.id;
+        );
+        if (!exact && sh.items.length) unmatchedSheets.push(sh);
+        sh.modelRuleId = (exact || appState.modelRules[0]).id;
       });
       const hadItems = countAllItems() > 0;
       if (hadItems && !window.confirm(`Importing "${file.name}" replaces the ${countAllItems()} row(s) currently open. Continue?`)) return;
@@ -3919,6 +3921,14 @@
       const importMsg = `Imported "${file.name}" (${sheets.length} sheet(s), ${total} items)!`;
       if (undoSnap) offerUndo(importMsg, undoSnap, 'success');
       else showToast(importMsg, 'success');
+      if (unmatchedSheets.length) {
+        const names = unmatchedSheets.map(sh => `"${sh.header.model || sh.name}"`).join(', ');
+        showToast(`No Model Rule for ${names} — those rows use "${appState.modelRules[0].name}" rules for now.`, 'warning', {
+          actionLabel: 'Make Rule',
+          duration: 12000,
+          onAction: () => openLearnRuleModal(unmatchedSheets, file.name, unmatchedSheets)
+        });
+      }
     } catch (err) {
       console.error('XLSX import failed:', err);
       showToast('Could not import .xlsx: ' + err.message, 'error');
@@ -4393,6 +4403,410 @@
   ['ruleCoverDescInput', 'ruleCoverSupplierInput', 'ruleInsertDescInput', 'ruleInsertSupplierInput'].forEach(id => {
     document.getElementById(id).addEventListener('input', syncRuleModalMaterialDropdowns);
   });
+
+
+  // --------------------------------------------------------------------------
+  // 8B. LEARN / UPDATE A MODEL RULE FROM AN EXISTING SPP EXCEL FILE
+  // --------------------------------------------------------------------------
+  function normRuleName(n) {
+    return String(n || '').trim().toUpperCase().replace(/\s+/g, ' ');
+  }
+
+  // Most frequent non-empty value (ties -> first seen)
+  function modeOf(values) {
+    const counts = new Map();
+    values.forEach(v => {
+      const k = String(v ?? '').trim();
+      if (k) counts.set(k, (counts.get(k) || 0) + 1);
+    });
+    let best = '', bestN = 0;
+    counts.forEach((n, k) => { if (n > bestN) { best = k; bestN = n; } });
+    return best;
+  }
+  function distinctCount(values) {
+    return new Set(values.map(v => String(v ?? '').trim()).filter(Boolean)).size;
+  }
+
+  // "SIGNAL PINK/152-64-30" style Coloro colorways inside a remark
+  const LEARN_COLORWAY_RE = /([A-Z][A-Z .'&-]*[A-Z])\s*\/\s*(\d{3}-\d{2}-\d{2})/g;
+
+  // Turn a real remark into a template: 1 colorway -> {LOGO_COLOR}, several -> {LOGO_COLOR_1..4}
+  function remarkToTemplate(remark) {
+    let text = String(remark || '').split(COLORWAY_TBD).join('{LOGO_COLOR}');
+    const found = [...text.matchAll(LEARN_COLORWAY_RE)];
+    if (found.length === 1) {
+      text = text.replace(LEARN_COLORWAY_RE, '{LOGO_COLOR}');
+    } else if (found.length > 1) {
+      let n = 0;
+      text = text.replace(LEARN_COLORWAY_RE, () => `{LOGO_COLOR_${Math.min(++n, 4)}}`);
+    }
+    return text;
+  }
+
+  // ART# prefixes like G574 / GS574 (+ bare gender letter fallback, like the built-in rules)
+  function learnPrefixes(arts, gender, modelDigits) {
+    const counts = new Map();
+    arts.forEach(raw => {
+      const art = String(raw || '').toUpperCase().replace(/\s+/g, '');
+      if (!art) return;
+      let pref = '';
+      if (modelDigits) {
+        const i = art.indexOf(modelDigits);
+        if (i > 0 && i <= 4 && /^[A-Z]+$/.test(art.slice(0, i))) pref = art.slice(0, i + modelDigits.length);
+      }
+      if (!pref) {
+        const m = art.match(/^([A-Z]{1,4})(\d{3})/);
+        if (m) pref = m[1] + m[2];
+      }
+      if (pref) counts.set(pref, (counts.get(pref) || 0) + 1);
+    });
+    const list = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(e => e[0]).slice(0, 5);
+    if (/^[A-Z]$/.test(gender) && arts.some(a => String(a || '').toUpperCase().startsWith(gender)) && !list.includes(gender)) {
+      list.push(gender);
+    }
+    return list;
+  }
+
+  function slashSegments(art) {
+    return Math.max(1, String(art || '').split('/').map(s => s.trim()).filter(Boolean).length);
+  }
+
+  // Build a Model Rule (same shape as the built-in ones) from one imported SPP sheet
+  function learnRuleFromSheet(sheet) {
+    const warnings = [];
+    const allItems = (sheet.items || []).filter(it => String(it.art || '').trim() || String(it.coverDesc || '').trim());
+    const items = allItems.filter(it => String(it.gender || '').trim());
+    const noGender = allItems.length - items.length;
+    if (noGender) warnings.push(`${noGender} row(s) without GENDER were skipped.`);
+    if (!items.length) return { rule: null, rowCount: allItems.length, warnings: warnings.concat('No rows with a GENDER found on this sheet.') };
+
+    const name = normRuleName(sheet.header?.model || sheet.name) || 'NEW MODEL';
+    const modelDigits = (name.match(/\d{3,4}/) || [''])[0];
+    const firstWord = (name.match(/^[A-Z][A-Z/&-]*/) || [''])[0];
+
+    const pick = (field, label) => {
+      const vals = items.map(it => it[field]);
+      if (distinctCount(vals) > 1) warnings.push(`Different ${label} values in the file — used the most common one.`);
+      return modeOf(vals);
+    };
+
+    // Quantity rule: do slash-joined ART#s (P5743S9/711) multiply the base qty?
+    const baseByGender = new Map();
+    let multiplyVotes = 0, flatVotes = 0;
+    const genders = [...new Set(items.map(it => String(it.gender).trim().toUpperCase()))];
+    genders.forEach(g => {
+      const gi = items.filter(it => String(it.gender).trim().toUpperCase() === g);
+      const plain = gi.filter(it => slashSegments(it.art) === 1).map(it => Number(it.qty)).filter(q => q > 0);
+      let base = Number(modeOf(plain.map(String))) || 0;
+      if (!base) base = Number(modeOf(gi.map(it => String(Math.round((Number(it.qty) || 0) / slashSegments(it.art)))))) || 12;
+      baseByGender.set(g, base);
+      gi.filter(it => slashSegments(it.art) > 1).forEach(it => {
+        const q = Number(it.qty) || 0;
+        if (q === base * slashSegments(it.art)) multiplyVotes++;
+        else if (q === base) flatVotes++;
+      });
+    });
+
+    // Picture merging (Column R): which genders share one merged picture box
+    const groups = [];
+    items.forEach((it, i) => {
+      if (i > 0 && it.mergePicWithAbove && groups.length) groups[groups.length - 1].push(it);
+      else groups.push([it]);
+    });
+    const big = groups.filter(g => g.length >= 3).length;
+    const pairs = groups.filter(g => g.length === 2).length;
+    const picGroupMode = big && big >= pairs ? 'merge_all' : (pairs ? 'gp_sep_i' : 'individual');
+
+    const genderRules = genders.map(g => {
+      const gi = items.filter(it => String(it.gender).trim().toUpperCase() === g);
+      const tpls = gi.map(it => remarkToTemplate(it.coverRemark));
+      if (distinctCount(tpls) > 1) warnings.push(`Gender ${g}: rows have different cover remarks — used the most common one.`);
+      return {
+        gender: g,
+        prefixes: learnPrefixes(gi.map(it => it.art), g, modelDigits),
+        defaultSize: modeOf(gi.map(it => String(it.size || '').toUpperCase())) || '4M',
+        process: modeOf(gi.map(it => it.process)) || 'Screen Print',
+        thickness: modeOf(gi.map(it => it.thickness)) || '4mm',
+        baseQty: baseByGender.get(g) || 12,
+        coverRemarkTpl: modeOf(tpls),
+        insertRemarkTpl: modeOf(gi.map(it => it.insertRemark))
+      };
+    });
+
+    const rule = {
+      name,
+      projectType: firstWord && firstWord !== modelDigits ? firstWord : 'CUSTOM',
+      defaultProcess: modeOf(items.map(it => it.process)) || 'Screen Print',
+      sheetTab: normRuleName(sheet.name || name).slice(0, 31),
+      coverDesc: pick('coverDesc', 'Sockliner Cover'),
+      coverColor: pick('coverColor', 'Cover Color') || 'NO DYE',
+      coverSupplier: pick('coverSupplier', 'Cover Supplier').toUpperCase(),
+      insertDesc: pick('insertDesc', 'Insert'),
+      insertColor: pick('insertColor', 'Insert Color'),
+      insertSupplier: pick('insertSupplier', 'Insert Supplier').toUpperCase(),
+      picGroupMode,
+      multiplySlashQty: !(flatVotes > multiplyVotes),
+      genderRules
+    };
+    return { rule, rowCount: allItems.length, warnings: [...new Set(warnings)] };
+  }
+
+  const LEARN_TOP_FIELDS = [
+    ['coverDesc', 'Sockliner Cover'], ['coverColor', 'Cover Color'], ['coverSupplier', 'Cover Supplier'],
+    ['insertDesc', 'Insert'], ['insertColor', 'Insert Color'], ['insertSupplier', 'Insert Supplier'],
+    ['defaultProcess', 'Default Process'], ['picGroupMode', 'Picture Merging'], ['multiplySlashQty', 'Slash ART# multiplies QTY']
+  ];
+  const LEARN_GENDER_FIELDS = [
+    ['prefixes', 'Prefixes'], ['defaultSize', 'Size'], ['thickness', 'Thickness'], ['baseQty', 'Base QTY'],
+    ['process', 'Process'], ['coverRemarkTpl', 'Cover Remark'], ['insertRemarkTpl', 'Insert Remark']
+  ];
+  const PIC_MODE_LABELS = { gp_sep_i: 'G + P merged, I separate', merge_all: 'All genders merged', individual: 'One picture per row' };
+
+  // Update keeps the rule's id, name, project type and tab name; gender groups missing from the file are kept
+  function mergeLearnedIntoExisting(existing, learned) {
+    const out = deepClone(existing);
+    LEARN_TOP_FIELDS.forEach(([k]) => {
+      if (learned[k] !== undefined && learned[k] !== '' && !sameLearnVal(out[k], learned[k])) out[k] = learned[k];
+    });
+    learned.genderRules.forEach(lg => {
+      const eg = out.genderRules.find(g => g.gender === lg.gender);
+      if (!eg) { out.genderRules.push(deepClone(lg)); return; }
+      eg.prefixes = [...new Set([...(eg.prefixes || []), ...lg.prefixes])];
+      ['defaultSize', 'thickness', 'baseQty', 'process', 'coverRemarkTpl', 'insertRemarkTpl'].forEach(k => {
+        if (lg[k] !== undefined && lg[k] !== '' && !sameLearnVal(eg[k], lg[k])) eg[k] = lg[k];
+      });
+    });
+    return out;
+  }
+
+  // Values equal apart from spacing (e.g. a trailing space) count as unchanged
+  function sameLearnVal(a, b) {
+    const norm = (v) => Array.isArray(v) ? v.map(x => String(x).trim()).join(',') : String(v ?? '').replace(/\s+/g, ' ').trim();
+    return norm(a) === norm(b);
+  }
+
+  function fmtLearnVal(k, v) {
+    if (k === 'picGroupMode') return PIC_MODE_LABELS[v] || v;
+    if (k === 'multiplySlashQty') return v ? 'Yes' : 'No';
+    if (Array.isArray(v)) return v.join(', ');
+    return String(v ?? '');
+  }
+
+  function diffRules(before, after) {
+    const rows = [];
+    LEARN_TOP_FIELDS.forEach(([k, label]) => {
+      if (!sameLearnVal(before[k], after[k])) rows.push({ label, from: fmtLearnVal(k, before[k]), to: fmtLearnVal(k, after[k]) });
+    });
+    after.genderRules.forEach(ag => {
+      const bg = before.genderRules.find(g => g.gender === ag.gender);
+      if (!bg) { rows.push({ label: `Gender ${ag.gender}`, from: '—', to: 'new gender group' }); return; }
+      LEARN_GENDER_FIELDS.forEach(([k, label]) => {
+        if (!sameLearnVal(bg[k], ag[k])) rows.push({ label: `${ag.gender} · ${label}`, from: fmtLearnVal(k, bg[k]), to: fmtLearnVal(k, ag[k]) });
+      });
+    });
+    return rows;
+  }
+
+  let learnCandidates = [];
+
+  function renderLearnRuleModal() {
+    const body = document.getElementById('learnRuleBody');
+    const applyBtn = document.getElementById('applyLearnRuleBtn');
+    if (!body) return;
+    if (!learnCandidates.length) {
+      body.innerHTML = '<p class="learn-empty">No SPP sheets with rows were found in this file.</p>';
+      applyBtn.disabled = true;
+      return;
+    }
+    body.innerHTML = learnCandidates.map((c, ci) => {
+      if (!c.rule) {
+        return `<div class="learn-card learn-card-skip"><div class="learn-card-head"><strong>Sheet "${escHtml(c.sheetName)}"</strong> — skipped</div>
+          <ul class="learn-warn">${c.warnings.map(w => `<li>${escHtml(w)}</li>`).join('')}</ul></div>`;
+      }
+      const name = normRuleName(c.name);
+      const existing = appState.modelRules.find(r => normRuleName(r.name) === name);
+      const after = existing ? mergeLearnedIntoExisting(existing, c.rule) : c.rule;
+      const diff = existing ? diffRules(existing, after) : [];
+      const badge = existing
+        ? `<span class="learn-badge learn-badge-update">Update existing rule</span>`
+        : `<span class="learn-badge learn-badge-new">New rule</span>`;
+      const diffHtml = existing
+        ? (diff.length
+          ? `<div class="learn-sub">What changes in "${escHtml(existing.name)}" (${diff.length})</div>
+             <table class="learn-table learn-diff"><thead><tr><th>Field</th><th>Now</th><th>From this file</th></tr></thead><tbody>
+             ${diff.map(d => `<tr><td>${escHtml(d.label)}</td><td class="learn-from">${escHtml(d.from) || '<em>empty</em>'}</td><td class="learn-to">${escHtml(d.to) || '<em>empty</em>'}</td></tr>`).join('')}
+             </tbody></table>`
+          : `<div class="learn-same">✓ "${escHtml(existing.name)}" already matches this file — nothing to change.</div>`)
+        : '';
+      const r = after;
+      return `
+        <div class="learn-card${c.include ? '' : ' is-off'}">
+          <div class="learn-card-head">
+            <label class="learn-include"><input type="checkbox" data-learn-include="${ci}" ${c.include ? 'checked' : ''} /> Use</label>
+            <label class="learn-name">Model name
+              <input type="text" class="field-input" data-learn-name="${ci}" value="${escHtml(c.name)}" maxlength="60" />
+            </label>
+            ${badge}
+            <span class="learn-src">From sheet "${escHtml(c.sheetName)}" · ${c.rowCount} row${c.rowCount !== 1 ? 's' : ''}</span>
+          </div>
+          ${diffHtml}
+          <div class="learn-sub">${existing ? 'Rule after update' : 'Rule that will be created'}</div>
+          <table class="learn-table">
+            <tbody>
+              <tr><th>Cover</th><td>${escHtml(r.coverDesc)} · <b>${escHtml(r.coverSupplier)}</b> · ${escHtml(r.coverColor)}</td></tr>
+              <tr><th>Insert</th><td>${escHtml(r.insertDesc)} · <b>${escHtml(r.insertSupplier)}</b> · ${escHtml(r.insertColor)}</td></tr>
+              <tr><th>Process / pictures</th><td>${escHtml(r.defaultProcess)} · ${escHtml(PIC_MODE_LABELS[r.picGroupMode] || r.picGroupMode)} · Slash ART# multiplies QTY: ${r.multiplySlashQty ? 'Yes' : 'No'}</td></tr>
+            </tbody>
+          </table>
+          <table class="learn-table learn-genders">
+            <thead><tr><th>Gender</th><th>Prefixes</th><th>Size</th><th>Thick.</th><th>Base QTY</th><th>Process</th><th>Cover remark template</th><th>Insert remark</th></tr></thead>
+            <tbody>
+              ${r.genderRules.map(g => `<tr>
+                <td><b>${escHtml(g.gender)}</b></td><td>${escHtml((g.prefixes || []).join(', '))}</td><td>${escHtml(g.defaultSize)}</td>
+                <td>${escHtml(g.thickness)}</td><td>${escHtml(g.baseQty)}</td><td>${escHtml(g.process)}</td>
+                <td class="learn-tpl">${escHtml(g.coverRemarkTpl)}</td><td class="learn-tpl">${escHtml(g.insertRemarkTpl)}</td></tr>`).join('')}
+            </tbody>
+          </table>
+          ${c.warnings.length ? `<ul class="learn-warn">${c.warnings.map(w => `<li>${escHtml(w)}</li>`).join('')}</ul>` : ''}
+        </div>`;
+    }).join('');
+    const n = learnCandidates.filter(c => c.rule && c.include && normRuleName(c.name)).length;
+    applyBtn.disabled = n === 0;
+    applyBtn.textContent = n === 1 ? 'Apply 1 Model Rule' : `Apply ${n} Model Rules`;
+  }
+
+  // sheets: imported sheet objects; linkSheets: open workbook sheets to point at the new rules
+  function openLearnRuleModal(sheets, fileName, linkSheets = []) {
+    learnCandidates = (sheets || []).map(sh => {
+      const res = learnRuleFromSheet(sh);
+      return {
+        sheetName: sh.name,
+        sheetRef: linkSheets.includes(sh) ? sh : null,
+        name: res.rule ? res.rule.name : '',
+        include: Boolean(res.rule),
+        rule: res.rule,
+        rowCount: res.rowCount,
+        warnings: res.warnings
+      };
+    });
+    document.getElementById('learnRuleModalSub').textContent =
+      `From "${fileName}". Check what will be created or changed — nothing is saved until you click Apply.`;
+    renderLearnRuleModal();
+    document.getElementById('learnRuleModal').classList.remove('hidden');
+  }
+
+  function closeLearnRuleModal() {
+    document.getElementById('learnRuleModal').classList.add('hidden');
+    learnCandidates = [];
+  }
+
+  async function handleLearnRuleXlsxFile(file) {
+    if (!file) return;
+    try {
+      const sheets = await window.importSppXlsxBuffer(await file.arrayBuffer());
+      openLearnRuleModal(sheets, file.name, []);
+    } catch (err) {
+      console.error('Learn rule from xlsx failed:', err);
+      showToast('Could not read that SPP Excel: ' + err.message, 'error');
+    }
+  }
+
+  function registerLearnedMaterials(rule) {
+    const covSup = rule.coverSupplier ? ensureSupplierRegistered(rule.coverSupplier) : '';
+    const insSup = rule.insertSupplier ? ensureSupplierRegistered(rule.insertSupplier) : '';
+    if (rule.coverDesc && !findMatchingPreset(appState.coverPresets, rule.coverDesc, covSup)) {
+      appState.coverPresets.push({ id: 'cov_xl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), description: rule.coverDesc, color: rule.coverColor || 'NO DYE', supplier: covSup || 'LONG JOHN (IDN)', isBuiltIn: false });
+      saveStoredJson(STORAGE_KEYS.COVER_PRESETS, appState.coverPresets);
+    }
+    if (rule.insertDesc && !findMatchingPreset(appState.insertPresets, rule.insertDesc, insSup)) {
+      appState.insertPresets.push({ id: 'ins_xl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), description: rule.insertDesc, color: rule.insertColor || '', supplier: insSup || 'CBMJ', isBuiltIn: false });
+      saveStoredJson(STORAGE_KEYS.INSERT_PRESETS, appState.insertPresets);
+    }
+  }
+
+  function applyLearnedRules() {
+    const chosen = learnCandidates.filter(c => c.rule && c.include && normRuleName(c.name));
+    if (!chosen.length) return;
+    const before = {
+      modelRules: deepClone(appState.modelRules),
+      coverPresets: deepClone(appState.coverPresets),
+      insertPresets: deepClone(appState.insertPresets),
+      suppliers: deepClone(appState.suppliers),
+      sheetRules: appState.sheets.map(sh => [sh, sh.modelRuleId])
+    };
+    let created = 0, updated = 0, firstId = null;
+    chosen.forEach((c, i) => {
+      const name = normRuleName(c.name);
+      const learned = { ...deepClone(c.rule), name };
+      const idx = appState.modelRules.findIndex(r => normRuleName(r.name) === name);
+      let rule;
+      if (idx >= 0) {
+        rule = mergeLearnedIntoExisting(appState.modelRules[idx], learned);
+        appState.modelRules[idx] = rule;
+        updated++;
+      } else {
+        rule = { ...learned, id: `rule_xl_${Date.now()}_${i}` };
+        appState.modelRules.push(rule);
+        created++;
+      }
+      registerLearnedMaterials(rule);
+      if (c.sheetRef && appState.sheets.includes(c.sheetRef)) c.sheetRef.modelRuleId = rule.id;
+      if (!firstId) firstId = rule.id;
+    });
+    appState.modelRules = sanitizeModelRules(appState.modelRules);
+    saveStoredJson(STORAGE_KEYS.MODEL_RULES, appState.modelRules);
+    closeLearnRuleModal();
+    if (!document.getElementById('modelRulesModal').classList.contains('hidden')) {
+      appState.editingRuleId = firstId;
+      populateModelRulesModal();
+    }
+    renderAll();
+    const parts = [];
+    if (created) parts.push(`created ${created}`);
+    if (updated) parts.push(`updated ${updated}`);
+    showToast(`Model Rules from Excel: ${parts.join(', ')}.`, 'success', {
+      actionLabel: 'Undo',
+      onAction: () => {
+        appState.modelRules = before.modelRules;
+        appState.coverPresets = before.coverPresets;
+        appState.insertPresets = before.insertPresets;
+        appState.suppliers = before.suppliers;
+        before.sheetRules.forEach(([sh, id]) => { sh.modelRuleId = id; });
+        saveStoredJson(STORAGE_KEYS.MODEL_RULES, appState.modelRules);
+        saveStoredJson(STORAGE_KEYS.COVER_PRESETS, appState.coverPresets);
+        saveStoredJson(STORAGE_KEYS.INSERT_PRESETS, appState.insertPresets);
+        saveStoredJson(STORAGE_KEYS.SUPPLIERS, appState.suppliers);
+        if (!document.getElementById('modelRulesModal').classList.contains('hidden')) {
+          appState.editingRuleId = appState.modelRules[0].id;
+          populateModelRulesModal();
+        }
+        renderAll();
+        showToast('Undone — Model Rules restored.', 'success');
+      }
+    });
+  }
+
+  document.getElementById('learnRuleXlsxInput')?.addEventListener('change', (e) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    handleLearnRuleXlsxFile(f);
+  });
+  document.getElementById('learnRuleBody')?.addEventListener('change', (e) => {
+    const inc = e.target.closest('[data-learn-include]');
+    if (inc) {
+      learnCandidates[Number(inc.dataset.learnInclude)].include = inc.checked;
+      renderLearnRuleModal();
+      return;
+    }
+    const nm = e.target.closest('[data-learn-name]');
+    if (nm) {
+      learnCandidates[Number(nm.dataset.learnName)].name = normRuleName(nm.value);
+      renderLearnRuleModal();
+    }
+  });
+  document.getElementById('applyLearnRuleBtn')?.addEventListener('click', applyLearnedRules);
+  document.getElementById('cancelLearnRuleBtn')?.addEventListener('click', closeLearnRuleModal);
+  document.getElementById('closeLearnRuleModalBtn')?.addEventListener('click', closeLearnRuleModal);
 
   // --------------------------------------------------------------------------
   // 9. SOCKLINER COVERS, INSERTS & SUPPLIERS CATALOG + DROPDOWN HANDLERS
@@ -5284,7 +5698,8 @@
     if (openMenu) {
       setNavMenuOpen(openMenu[0], openMenu[1], false);
       document.getElementById(openMenu[0])?.focus();
-    } else if (isOpen('swatchEditorPopover')) closeSwatchEditorPopover();
+    } else if (isOpen('learnRuleModal')) closeLearnRuleModal();
+    else if (isOpen('swatchEditorPopover')) closeSwatchEditorPopover();
     else if (isOpen('wordHighlightPopover')) closeWordHighlightPopover();
     else if (isOpen('supplierPopover')) closeSupplierPopover();
     else if (isOpen('supplierModal')) closeSupplierModal();

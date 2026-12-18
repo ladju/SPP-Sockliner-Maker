@@ -332,10 +332,15 @@
           <div style="font-size:11.5px;color:#334155;">
             <strong>Have an existing SPP Excel (.xlsx)?</strong> Drop it here or import to edit &amp; re-export.
           </div>
-          <label class="btn btn-light btn-xs" style="cursor:pointer;">
-            <span>Import .xlsx</span>
-            <input type="file" id="importXlsxFileInput" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden" />
-          </label>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <label class="btn btn-light btn-xs" style="cursor:pointer;">
+              <span>Import .xlsx</span>
+              <input type="file" id="importXlsxFileInput" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden" />
+            </label>
+            <label class="btn btn-light btn-xs" for="learnRuleXlsxInput" style="cursor:pointer;" title="Learn a Model Rule (gender prefixes, sizes, materials, remarks) from an existing SPP Excel">
+              <span>Make Model Rule from .xlsx</span>
+            </label>
+          </div>
         </div>
       </div>
 
@@ -422,6 +427,9 @@
 
           <div style="display:flex;align-items:center;gap:6px;">
             <button type="button" id="exportRulesJsonBtn" class="btn btn-light btn-sm">Export .JSON</button>
+            <label class="btn btn-rules btn-sm" for="learnRuleXlsxInput" style="cursor:pointer;" title="Create a new Model Rule, or update one with the same model name, from an existing SPP Excel file">
+              <span>From SPP Excel…</span>
+            </label>
             <label class="btn btn-light btn-sm" style="cursor:pointer;">
               <span>Import .JSON</span>
               <input type="file" id="importRulesJsonInput" accept=".json,application/json" class="hidden" />
@@ -729,6 +737,30 @@
     <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:2px;">
       <button type="button" id="hlClearAllBtn" class="btn btn-danger-soft btn-xs">Clear Cell Highlights</button>
       <button type="button" id="hlAddBtn" class="btn btn-export-excel btn-xs">+ Add Highlight</button>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODEL RULE FROM EXISTING SPP EXCEL — PREVIEW BEFORE SAVING
+       ==================================================================== -->
+  <input type="file" id="learnRuleXlsxInput" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden" />
+  <div id="learnRuleModal" class="modal-backdrop modal-stack-top hidden no-print" role="dialog" aria-modal="true" aria-labelledby="learnRuleModalTitle">
+    <div class="modal-window">
+      <div class="modal-header">
+        <div>
+          <h3 id="learnRuleModalTitle">Model Rule from SPP Excel</h3>
+          <p id="learnRuleModalSub"></p>
+        </div>
+        <button type="button" id="closeLearnRuleModalBtn" class="btn btn-dark-sec btn-sm">✕ Close</button>
+      </div>
+      <div class="modal-body" id="learnRuleBody"></div>
+      <div class="modal-footer">
+        <span class="learn-foot-note">Same model name = update that rule (gender groups not in the file are kept). New name = new rule. You can undo right after.</span>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button type="button" id="cancelLearnRuleBtn" class="btn btn-light">Cancel</button>
+          <button type="button" id="applyLearnRuleBtn" class="btn btn-rules">Apply</button>
+        </div>
+      </div>
     </div>
   </div>
 

@@ -1046,6 +1046,19 @@
     const decoder = new TextDecoder('utf-8');
     const parser = new DOMParser();
 
+    // Resolve a relationship Target (relative like "../media/x.png" or absolute like "/xl/media/x.png")
+    function resolvePart(baseDir, target) {
+      const t = String(target || '');
+      if (t.startsWith('/')) return t.replace(/^\/+/, '');
+      const parts = (baseDir + t).split('/');
+      const out = [];
+      parts.forEach(seg => {
+        if (seg === '..') out.pop();
+        else if (seg && seg !== '.') out.push(seg);
+      });
+      return out.join('/');
+    }
+
     function parseXml(path) {
       const raw = entries.get(path);
       if (!raw) return null;
@@ -1078,10 +1091,8 @@
     for (const shNode of sheetNodes) {
       const name = shNode.getAttribute('name') || 'SPP SHEET';
       const rId = shNode.getAttribute('r:id') || shNode.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
-      let target = relTargetById.get(rId) || '';
-      if (target && !target.startsWith('xl/')) {
-        target = 'xl/' + target.replace(/^\/+/, '');
-      }
+      const rawTarget = relTargetById.get(rId) || '';
+      const target = rawTarget.startsWith('xl/') ? rawTarget : resolvePart('xl/', rawTarget);
       const wsDoc = parseXml(target);
       if (!wsDoc) continue;
 
@@ -1096,7 +1107,10 @@
           const t = cEl.getAttribute('t');
           const vEl = cEl.getElementsByTagNameNS('*', 'v')[0];
           let val = vEl ? (vEl.textContent || '') : '';
-          if (t === 's' && val !== '') {
+          if (t === 'inlineStr') {
+            const isEl = cEl.getElementsByTagNameNS('*', 'is')[0];
+            val = isEl ? Array.from(isEl.getElementsByTagNameNS('*', 't')).map(x => x.textContent || '').join('') : '';
+          } else if (t === 's' && val !== '') {
             val = sst[Number(val)] ?? '';
           }
           cMap.set(col, val);
@@ -1129,14 +1143,14 @@
       if (wsRelsDoc) {
         for (const rel of Array.from(wsRelsDoc.getElementsByTagNameNS('*', 'Relationship'))) {
           if ((rel.getAttribute('Type') || '').includes('/drawing')) {
-            const drwTarget = 'xl/' + (rel.getAttribute('Target') || '').replace(/^\.\.\//, '');
+            const drwTarget = resolvePart('xl/worksheets/', rel.getAttribute('Target'));
             const drwBase = drwTarget.split('/').pop();
             const drwDoc = parseXml(drwTarget);
             const drwRelsDoc = parseXml(`xl/drawings/_rels/${drwBase}.rels`);
             if (drwDoc && drwRelsDoc) {
               const imgMap = new Map();
               for (const drel of Array.from(drwRelsDoc.getElementsByTagNameNS('*', 'Relationship'))) {
-                imgMap.set(drel.getAttribute('Id'), 'xl/' + (drel.getAttribute('Target') || '').replace(/^\.\.\//, ''));
+                imgMap.set(drel.getAttribute('Id'), resolvePart('xl/drawings/', drel.getAttribute('Target')));
               }
               const anchors = [
                 ...Array.from(drwDoc.getElementsByTagNameNS('*', 'twoCellAnchor')),
