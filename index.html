@@ -279,7 +279,7 @@
             <div class="batch-logo-dropzone" id="batchLogoDropzone" tabindex="0" title="Click &amp; press Ctrl+V to paste Logo / Sockliner image, or drag &amp; drop">
               <div id="batchLogoEmptyHint" class="batch-logo-hint">
                 <strong>2nd Picture — Paste Logo / Sockliner (Ctrl+V or Drop)</strong>
-                <span>Auto-detects dominant logo color hex for the 1st Color Swatch</span>
+                <span>Auto-detects the logo color, and the model if this logo was used before</span>
               </div>
               <div id="batchLogoPreviewWrap" class="batch-logo-preview-wrap hidden">
                 <img id="batchLogoPreviewImg" alt="Staged Logo Preview" />
@@ -300,6 +300,8 @@
               </div>
             </div>
           </div>
+
+          <div id="logoModelMatchBox" class="logo-match-box hidden" aria-live="polite"></div>
 
           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -680,14 +682,8 @@
     <div class="swatch-editor-title">Edit Color Swatch Banner</div>
     <div class="sw-colors-bar">
       <div id="swEditColorList" class="sw-color-list" role="tablist" aria-label="Swatch colors"></div>
+      <button type="button" id="swEditRemoveColorBtn" class="btn btn-danger-soft btn-xs" title="Remove the selected color">Remove</button>
       <button type="button" id="swEditAddColorBtn" class="btn btn-light btn-xs" title="Add another color (up to 4) for a multi-color sockliner">+ Color</button>
-    </div>
-    <div class="field-group sw-label-row">
-      <label class="field-label" for="swEditLabelInput">Part <span class="field-hint-inline">(optional, e.g. LOGO, SPLASH)</span></label>
-      <div style="display:flex;align-items:center;gap:6px;">
-        <input type="text" id="swEditLabelInput" class="field-input" placeholder="e.g. SPLASH BORDER" style="text-transform:uppercase;" />
-        <button type="button" id="swEditRemoveColorBtn" class="btn btn-danger-soft btn-xs" title="Remove this color">Remove</button>
-      </div>
     </div>
     <div class="field-group">
       <label class="field-label" for="swEditNameInput">Color Name</label>
@@ -696,14 +692,6 @@
     <div class="field-group">
       <label class="field-label" for="swEditCodeInput">Coloro / Ref Code</label>
       <input type="text" id="swEditCodeInput" list="coloroCodePresets" class="field-input" placeholder="e.g. 147-64-24" />
-    </div>
-    <div class="field-group">
-      <label class="field-label" for="swEditHexColor">Swatch Hex Color</label>
-      <div style="display:flex;align-items:center;gap:6px;">
-        <input type="color" id="swEditHexColor" value="#d678ad" style="width:34px;height:30px;padding:1px;border:1px solid #cbd5e1;border-radius:6px;cursor:pointer;background:#fff;" />
-        <input type="text" id="swEditHexText" class="field-input" maxlength="9" placeholder="#D678AD" style="font-family:var(--font-mono);text-transform:uppercase;" />
-        <button type="button" id="swEditResampleBtn" class="btn btn-light btn-xs" title="Re-detect hex color from this row's pasted Logo image">Auto Hex</button>
-      </div>
     </div>
     <div class="swatch-editor-preview">
       <img id="swEditPreviewImg" alt="Swatch Banner Preview" />

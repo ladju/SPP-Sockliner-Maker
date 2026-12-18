@@ -2198,3 +2198,57 @@ body:has(.modal-backdrop:not(.hidden)) .toast-stack {
   top: 14px;
   flex-direction: column-reverse;
 }
+
+/* Logo memory: "Logo used before on" model chooser under the Quick Add logo box */
+.logo-match-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  border-radius: 8px;
+  font-size: 11.5px;
+}
+.logo-match-box.hidden { display: none; }
+.logo-match-title {
+  font-weight: 700;
+  color: #1e3a8a;
+  margin-right: 2px;
+}
+.logo-match-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 4px;
+  border: 1px solid #93c5fd;
+  border-radius: 999px;
+  background: #fff;
+  color: #1e293b;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.logo-match-chip:hover { background: #dbeafe; }
+.logo-match-chip img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  border-radius: 4px;
+  background: #fff;
+}
+.logo-match-chip.is-active {
+  border-color: #16a34a;
+  background: #f0fdf4;
+  color: #166534;
+}
+.logo-match-check { font-weight: 800; }
+.logo-match-dismiss {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  font-size: 12px;
+}
