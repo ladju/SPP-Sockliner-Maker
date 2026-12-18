@@ -2864,8 +2864,9 @@
       }
     }
 
-    rememberLogoForModel(item.picture, getRuleById(sh.modelRuleId));
-    if (dataUrl !== item.picture) rememberLogoForModel(dataUrl, getRuleById(sh.modelRuleId));
+    const pasteGid = newLogoId('lgg');
+    rememberLogoForModel(item.picture, getRuleById(sh.modelRuleId), { gid: pasteGid });
+    if (dataUrl !== item.picture) rememberLogoForModel(dataUrl, getRuleById(sh.modelRuleId), { gid: pasteGid });
 
     // Slot is 'picture' (Logo / Sockliner) -> auto-extract dominant hex & build crisp Coloro Swatch Banner
     // unless user uploaded a raw custom image into pictureColor
@@ -3464,9 +3465,10 @@
     const spec = getActiveStagedSwatchSpec(fallbackColorway);
     if (stagedBatchArtwork.logoDataUrl && itemsList.length) {
       const rule = getRuleById(sh.modelRuleId);
-      rememberLogoForModel(stagedBatchArtwork.logoDataUrl, rule);
+      const gid = newLogoId('lgg');
+      rememberLogoForModel(stagedBatchArtwork.logoDataUrl, rule, { gid });
       if (stagedBatchArtwork.pastedDataUrl && stagedBatchArtwork.pastedDataUrl !== stagedBatchArtwork.logoDataUrl) {
-        rememberLogoForModel(stagedBatchArtwork.pastedDataUrl, rule);
+        rememberLogoForModel(stagedBatchArtwork.pastedDataUrl, rule, { gid });
       }
     }
     const shouldAttachAutoSwatch = Boolean(stagedBatchArtwork.coloroCropDataUrl) || spec.hasStagedLogo || spec.hasExplicitInput || Boolean(stagedBatchArtwork.manualHex);
@@ -3508,9 +3510,20 @@
   const LOGO_MATCH_MAX_DIST = 6;       // average shade difference in %: same design ~1-5, other designs ~8+
   const LOGO_SAME_ENTRY_DIST = 2;      // closer than this = the same logo already remembered
   try { localStorage.removeItem('pwi_spp_sockliner_logo_library_v1'); } catch (e) { /* old brightness-based memory */ }
+  const newLogoId = (prefix = 'lg') => `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  // Each entry: { id, gid, h, ar, ruleId, model, thumb, t }. gid groups the copies of one logo
+  // (as pasted + as cropped by the logo box) so the Logo Library shows them as one card.
   let logoLibrary = (() => {
     const raw = loadStoredJson(LOGO_LIBRARY_KEY, []);
-    return Array.isArray(raw) ? raw.filter(e => e && typeof e.h === 'string' && e.h.length === LOGO_FP_GRID * LOGO_FP_GRID && e.ruleId) : [];
+    const list = Array.isArray(raw) ? raw.filter(e => e && typeof e.h === 'string' && e.h.length === LOGO_FP_GRID * LOGO_FP_GRID && e.ruleId) : [];
+    list.forEach(e => { if (!e.id) e.id = newLogoId(); if (!e.gid) e.gid = e.id; });
+    return list;
+  })();
+  // Logos deleted in the Logo Library: automatic learning (opening the app, imports) skips them
+  const LOGO_FORGOTTEN_KEY = 'pwi_spp_sockliner_logo_forgotten_v2';
+  let logoForgotten = (() => {
+    const raw = loadStoredJson(LOGO_FORGOTTEN_KEY, []);
+    return Array.isArray(raw) ? raw.filter(f => f && typeof f.h === 'string' && f.ruleId) : [];
   })();
   const fingerprintCache = new Map();
 
@@ -3518,6 +3531,12 @@
     logoLibrary.sort((a, b) => (b.t || 0) - (a.t || 0));
     logoLibrary = logoLibrary.slice(0, LOGO_LIBRARY_MAX);
     saveStoredJson(LOGO_LIBRARY_KEY, logoLibrary);
+  }
+
+  function forgetLogoEntries(entries) {
+    entries.forEach(e => logoForgotten.push({ h: e.h, ruleId: e.ruleId }));
+    logoForgotten = logoForgotten.slice(-300);
+    saveStoredJson(LOGO_FORGOTTEN_KEY, logoForgotten);
   }
 
   function loadImageEl(dataUrl) {
@@ -3723,7 +3742,7 @@
     if (!withThumb) return { h, ar: bw / bh };
 
     // Small thumbnail for the "used on" chooser
-    const tS = Math.min(1, 56 / Math.max(bw, bh));
+    const tS = Math.min(1, 96 / Math.max(bw, bh));
     const t = document.createElement('canvas');
     t.width = Math.max(1, Math.round(bw * tS)); t.height = Math.max(1, Math.round(bh * tS));
     const tx = t.getContext('2d');
@@ -3773,18 +3792,28 @@
     return fp && fp.w === 420 && (fp.ht === 390 || fp.ht === 240);
   }
 
-  async function rememberLogoForModel(dataUrl, rule) {
+  // opts.gid: group id shared by copies of one logo; opts.auto: learned automatically (opening
+  // the app, imports) -> skip logos the user deleted. Deliberate use learns a deleted logo again.
+  async function rememberLogoForModel(dataUrl, rule, opts = {}) {
     if (!rule?.id) return false;
     const fp = await computeLogoFingerprint(dataUrl);
     if (!fp || looksLikeAppSketch(fp)) return false;
+    const isForgotten = (f) => f.ruleId === rule.id && fingerprintDistance(f.h, fp.h) <= LOGO_SAME_ENTRY_DIST;
+    if (opts.auto && logoForgotten.some(isForgotten)) return false;
+    if (!opts.auto && logoForgotten.some(isForgotten)) {
+      logoForgotten = logoForgotten.filter(f => !isForgotten(f));
+      saveStoredJson(LOGO_FORGOTTEN_KEY, logoForgotten);
+    }
     const existing = logoLibrary.find(e => e.ruleId === rule.id && fingerprintDistance(e.h, fp.h) <= LOGO_SAME_ENTRY_DIST);
     if (existing) {
       existing.t = Date.now();
       existing.model = rule.name;
     } else {
-      logoLibrary.push({ h: fp.h, ar: Math.round(fp.ar * 100) / 100, ruleId: rule.id, model: rule.name, thumb: fp.thumb, t: Date.now() });
+      const id = newLogoId();
+      logoLibrary.push({ id, gid: opts.gid || id, h: fp.h, ar: Math.round(fp.ar * 100) / 100, ruleId: rule.id, model: rule.name, thumb: fp.thumb, t: Date.now() });
     }
     saveLogoLibrary();
+    if (!document.getElementById('logoLibraryModal')?.classList.contains('hidden')) renderLogoLibrary();
     return true;
   }
 
@@ -3797,7 +3826,7 @@
       for (const it of sh.items || []) {
         if (n >= limit) return;
         if (!it.picture || it.pictureIsSketch) continue;
-        if (await rememberLogoForModel(it.picture, rule)) n++;
+        if (await rememberLogoForModel(it.picture, rule, { auto: true })) n++;
       }
     }
   }
@@ -3911,6 +3940,7 @@
           ${m.entry.thumb ? `<img src="${escHtml(m.entry.thumb)}" alt="" />` : ''}
           <span>${escHtml(m.rule.name)}</span>${m.rule.id === activeId ? '<span class="logo-match-check">✓</span>' : ''}
         </button>`).join('')}
+      <button type="button" class="logo-match-manage" data-logo-match-manage title="See, move or delete saved logos">Logo Library</button>
       <button type="button" class="logo-match-dismiss" data-logo-match-dismiss title="Hide">✕</button>`;
     box.classList.remove('hidden');
   }
@@ -3929,6 +3959,10 @@
   }
 
   document.getElementById('logoModelMatchBox')?.addEventListener('click', (e) => {
+    if (e.target.closest('[data-logo-match-manage]')) {
+      openLogoLibrary();
+      return;
+    }
     if (e.target.closest('[data-logo-match-dismiss]')) {
       logoModelMatches = [];
       renderLogoModelMatches();
@@ -3937,6 +3971,210 @@
     const chip = e.target.closest('[data-logo-match-rule]');
     if (chip) useModelForStagedLogo(chip.dataset.logoMatchRule);
   });
+
+  // ---- Logo Library screen: see, move, delete and add remembered logos ----
+  function logoLibraryGroups() {
+    const byGid = new Map();
+    logoLibrary.forEach(e => {
+      const g = byGid.get(e.gid) || { gid: e.gid, entries: [], t: 0 };
+      g.entries.push(e);
+      g.t = Math.max(g.t, e.t || 0);
+      byGid.set(e.gid, g);
+    });
+    return Array.from(byGid.values()).sort((a, b) => b.t - a.t);
+  }
+
+  function snapshotLogoMemory() {
+    return { lib: deepClone(logoLibrary), forgotten: deepClone(logoForgotten) };
+  }
+
+  function offerLogoUndo(msg, snap) {
+    showToast(msg, 'success', {
+      actionLabel: 'Undo',
+      onAction: () => {
+        logoLibrary = snap.lib;
+        logoForgotten = snap.forgotten;
+        saveLogoLibrary();
+        saveStoredJson(LOGO_FORGOTTEN_KEY, logoForgotten);
+        renderLogoLibrary();
+        showToast('Undone — logos restored.', 'success');
+      }
+    });
+  }
+
+  function deleteLogoGroups(gids) {
+    const set = new Set(gids);
+    const gone = logoLibrary.filter(e => set.has(e.gid));
+    if (!gone.length) return 0;
+    forgetLogoEntries(gone);
+    logoLibrary = logoLibrary.filter(e => !set.has(e.gid));
+    saveLogoLibrary();
+    return new Set(gone.map(e => e.gid)).size;
+  }
+
+  function fmtLogoDate(t) {
+    if (!t) return '';
+    const d = new Date(t);
+    return `${d.getDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]} ${d.getFullYear()}`;
+  }
+
+  function renderLogoLibrary() {
+    const body = document.getElementById('logoLibraryBody');
+    if (!body) return;
+    const groups = logoLibraryGroups();
+    const rules = appState.modelRules;
+    const modelOptions = (selId) => rules.map(r => `<option value="${escHtml(r.id)}"${r.id === selId ? ' selected' : ''}>${escHtml(r.name)}</option>`).join('');
+
+    const addSel = document.getElementById('logoLibAddModelSel');
+    if (addSel) {
+      const keep = addSel.value || getActiveSheet()?.modelRuleId;
+      addSel.innerHTML = modelOptions(rules.some(r => r.id === keep) ? keep : rules[0]?.id);
+    }
+
+    const sections = [];
+    rules.forEach(r => {
+      const gs = groups.filter(g => g.entries[0].ruleId === r.id);
+      if (gs.length) sections.push({ title: r.name, ruleId: r.id, groups: gs, orphan: false });
+    });
+    const orphanGroups = groups.filter(g => !rules.some(r => r.id === g.entries[0].ruleId));
+    if (orphanGroups.length) sections.push({ title: 'Model no longer exists', ruleId: '', groups: orphanGroups, orphan: true });
+
+    const sub = document.getElementById('logoLibrarySub');
+    if (sub) {
+      sub.textContent = groups.length
+        ? `${groups.length} logo${groups.length !== 1 ? 's' : ''} for ${sections.filter(s => !s.orphan).length} model${sections.filter(s => !s.orphan).length !== 1 ? 's' : ''}. Pasting one of them into Quick Add picks its model.`
+        : 'Logos the app remembers for each model. Pasting one of them into Quick Add picks its model.';
+    }
+
+    if (!groups.length) {
+      body.innerHTML = `<div class="logo-lib-empty">
+        <strong>No logos saved yet.</strong>
+        <span>A logo is saved with its model when you generate rows with a pasted logo, paste a logo into a row's Picture box, or import an SPP Excel file. You can also add one above.</span>
+      </div>`;
+      return;
+    }
+
+    body.innerHTML = sections.map(sec => `
+      <section class="logo-lib-section" data-logo-lib-rule="${escHtml(sec.ruleId)}">
+        <div class="logo-lib-section-head">
+          <h4>${escHtml(sec.title)} <span class="logo-lib-count">${sec.groups.length} logo${sec.groups.length !== 1 ? 's' : ''}</span></h4>
+          <button type="button" class="btn btn-danger-soft btn-xs" data-logo-lib-clear="${escHtml(sec.orphan ? '__orphan__' : sec.ruleId)}">Delete all</button>
+        </div>
+        <div class="logo-lib-grid">
+          ${sec.groups.map(g => {
+            const e = g.entries[0];
+            return `
+            <div class="logo-lib-card" data-logo-lib-gid="${escHtml(g.gid)}">
+              <div class="logo-lib-thumb">${e.thumb ? `<img src="${escHtml(e.thumb)}" alt="Saved logo" />` : ''}</div>
+              <div class="logo-lib-meta">${sec.orphan ? `Was: ${escHtml(e.model || '?')} · ` : ''}Saved ${escHtml(fmtLogoDate(g.t))}</div>
+              <div class="logo-lib-actions">
+                <span class="logo-lib-label">Model</span>
+                <select class="field-select logo-lib-move" data-logo-lib-move="${escHtml(g.gid)}" aria-label="Move logo to model" title="Move this logo to another model">
+                  ${sec.orphan ? '<option value="" selected>Move to…</option>' : ''}${modelOptions(sec.orphan ? '' : e.ruleId)}
+                </select>
+                <button type="button" class="btn btn-danger-soft btn-xs" data-logo-lib-delete="${escHtml(g.gid)}" title="Delete this logo">Delete</button>
+              </div>
+            </div>`;
+          }).join('')}
+        </div>
+      </section>`).join('');
+  }
+
+  function openLogoLibrary() {
+    closeSupplierPopover();
+    renderLogoLibrary();
+    document.getElementById('logoLibraryModal').classList.remove('hidden');
+    document.getElementById('closeLogoLibraryBtn')?.focus();
+  }
+
+  function closeLogoLibrary() {
+    document.getElementById('logoLibraryModal').classList.add('hidden');
+    // the chooser under Quick Add may point at a logo that was moved or deleted
+    if (stagedBatchArtwork.logoDataUrl) detectModelForStagedLogo(stagedBatchArtwork.logoDataUrl, stagedBatchArtwork.pastedDataUrl);
+  }
+
+  async function addLogoToLibraryByHand(dataUrl) {
+    const rule = appState.modelRules.find(r => r.id === document.getElementById('logoLibAddModelSel')?.value);
+    if (!rule) return;
+    const ok = await rememberLogoForModel(dataUrl, rule, { gid: newLogoId('lgg') });
+    renderLogoLibrary();
+    if (ok) showToast(`Logo saved for ${rule.name}`, 'success');
+    else showToast('Could not read a logo in that image (it is empty, or an auto sketch).', 'warning');
+  }
+
+  (function initLogoLibraryEvents() {
+    const modal = document.getElementById('logoLibraryModal');
+    if (!modal) return;
+    document.getElementById('openLogoLibraryBtn')?.addEventListener('click', openLogoLibrary);
+    document.getElementById('closeLogoLibraryBtn').addEventListener('click', closeLogoLibrary);
+    document.getElementById('doneLogoLibraryBtn').addEventListener('click', closeLogoLibrary);
+    modal.addEventListener('click', (e) => { if (e.target === modal) closeLogoLibrary(); });
+
+    const body = document.getElementById('logoLibraryBody');
+    body.addEventListener('click', (e) => {
+      const del = e.target.closest('[data-logo-lib-delete]');
+      if (del) {
+        const snap = snapshotLogoMemory();
+        deleteLogoGroups([del.dataset.logoLibDelete]);
+        renderLogoLibrary();
+        offerLogoUndo('Logo deleted', snap);
+        return;
+      }
+      const clr = e.target.closest('[data-logo-lib-clear]');
+      if (clr) {
+        const key = clr.dataset.logoLibClear;
+        const gs = logoLibraryGroups().filter(g => key === '__orphan__'
+          ? !appState.modelRules.some(r => r.id === g.entries[0].ruleId)
+          : g.entries[0].ruleId === key);
+        const name = key === '__orphan__' ? 'deleted models' : (getRuleById(key)?.name || 'this model');
+        if (!gs.length || !window.confirm(`Delete all ${gs.length} saved logo(s) of ${name}?`)) return;
+        const snap = snapshotLogoMemory();
+        deleteLogoGroups(gs.map(g => g.gid));
+        renderLogoLibrary();
+        offerLogoUndo(`Deleted ${gs.length} logo(s) of ${name}`, snap);
+      }
+    });
+    body.addEventListener('change', (e) => {
+      const sel = e.target.closest('[data-logo-lib-move]');
+      if (!sel || !sel.value) return;
+      const rule = appState.modelRules.find(r => r.id === sel.value);
+      const entries = logoLibrary.filter(x => x.gid === sel.dataset.logoLibMove);
+      if (!rule || !entries.length) return;
+      const snap = snapshotLogoMemory();
+      // don't learn it back for the old model from saved rows of that model
+      forgetLogoEntries(entries.filter(x => x.ruleId !== rule.id));
+      entries.forEach(x => { x.ruleId = rule.id; x.model = rule.name; });
+      saveLogoLibrary();
+      renderLogoLibrary();
+      offerLogoUndo(`Logo moved to ${rule.name}`, snap);
+    });
+
+    const zone = document.getElementById('logoLibAddZone');
+    const fileInp = document.getElementById('logoLibAddFileInput');
+    document.getElementById('logoLibAddFileBtn').addEventListener('click', (e) => { e.stopPropagation(); fileInp.click(); });
+    fileInp.addEventListener('change', () => {
+      const f = fileInp.files?.[0];
+      fileInp.value = '';
+      if (f) loadValidatedImageFile(f, addLogoToLibraryByHand);
+    });
+    zone.addEventListener('paste', (e) => {
+      for (const ci of e.clipboardData?.items || []) {
+        if (ci.type && ci.type.startsWith('image/')) {
+          e.preventDefault();
+          loadValidatedImageFile(ci.getAsFile(), addLogoToLibraryByHand);
+          return;
+        }
+      }
+    });
+    zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('drag-active'); });
+    zone.addEventListener('dragleave', () => zone.classList.remove('drag-active'));
+    zone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      zone.classList.remove('drag-active');
+      const f = e.dataTransfer?.files?.[0];
+      if (f) loadValidatedImageFile(f, addLogoToLibraryByHand);
+    });
+  })();
 
   // ---- Inline Sheet Color Swatch Editor Popover ----
   let activeSwatchEditIdx = null;
@@ -6363,6 +6601,7 @@
       setNavMenuOpen(openMenu[0], openMenu[1], false);
       document.getElementById(openMenu[0])?.focus();
     } else if (isOpen('learnRuleModal')) closeLearnRuleModal();
+    else if (isOpen('logoLibraryModal')) closeLogoLibrary();
     else if (isOpen('swatchEditorPopover')) closeSwatchEditorPopover();
     else if (isOpen('wordHighlightPopover')) closeWordHighlightPopover();
     else if (isOpen('supplierPopover')) closeSupplierPopover();

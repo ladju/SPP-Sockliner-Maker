@@ -43,9 +43,13 @@
         <div class="nav-model-group" title="Select Active Shoe Model or Customize Model Rules">
           <span class="nav-model-prefix">Model</span>
           <select id="navModelSelect" class="nav-model-select" aria-label="Select Active Shoe Model"></select>
-          <button type="button" id="openModelRulesBtn" class="nav-rules-gear-btn" title="Customize Model Rules (Gender Prefix Patterns, Default Sizes, Process & Project Type)">
+          <button type="button" id="openModelRulesBtn" class="nav-rules-gear-btn" aria-label="Model Rules" title="Customize Model Rules (Gender Prefix Patterns, Default Sizes, Process & Project Type)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>
             <span>Rules</span>
+          </button>
+          <button type="button" id="openLogoLibraryBtn" class="nav-rules-gear-btn" aria-label="Logo Library" title="Logo Library: logos the app remembers for each model">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+            <span>Logos</span>
           </button>
         </div>
 
@@ -759,6 +763,36 @@
           <button type="button" id="cancelLearnRuleBtn" class="btn btn-light">Cancel</button>
           <button type="button" id="applyLearnRuleBtn" class="btn btn-rules">Apply</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Logo Library: logos remembered per model (for detecting the model from a pasted logo) -->
+  <div id="logoLibraryModal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="logoLibraryModalTitle">
+    <div class="modal-window logo-lib-window">
+      <div class="modal-header">
+        <div>
+          <h3 id="logoLibraryModalTitle">Logo Library</h3>
+          <p id="logoLibrarySub">Logos the app remembers for each model. Pasting one of them into Quick Add picks its model.</p>
+        </div>
+        <button type="button" id="closeLogoLibraryBtn" class="btn btn-dark-sec btn-sm">✕ Close</button>
+      </div>
+      <div class="modal-body">
+        <div class="logo-lib-add">
+          <div id="logoLibAddZone" class="logo-lib-add-zone" tabindex="0" title="Click here and press Ctrl+V, or drop an image">
+            <strong>Add a logo</strong>
+            <span>Click here and press Ctrl+V, drop an image, or</span>
+            <button type="button" id="logoLibAddFileBtn" class="btn btn-light btn-xs">Choose Image</button>
+            <input type="file" id="logoLibAddFileInput" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden" />
+          </div>
+          <label class="field-label" for="logoLibAddModelSel" style="margin:0;">for model</label>
+          <select id="logoLibAddModelSel" class="field-select logo-lib-model-sel"></select>
+        </div>
+        <div id="logoLibraryBody"></div>
+      </div>
+      <div class="modal-footer">
+        <span class="learn-foot-note">Saved in this browser only. A deleted logo is not learned again from your saved work or imports, only when you use it on rows again.</span>
+        <button type="button" id="doneLogoLibraryBtn" class="btn btn-light">Done</button>
       </div>
     </div>
   </div>
