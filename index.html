@@ -270,7 +270,7 @@
             </div>
             <div class="field-group">
               <label class="field-label" for="batchLogoColorInput">Logo / Graphic Colorway (Auto-Names Color Swatch)</label>
-              <input type="text" id="batchLogoColorInput" list="coloroColorwayPresets" class="field-input" placeholder="e.g. RASPBERRY/147-64-24 or TEAM RED/010-35-35" />
+              <input type="text" id="batchLogoColorInput" list="coloroColorwayPresets" class="field-input" placeholder="e.g. RASPBERRY/147-64-24 — several colors: LOGO: SIGNAL PINK/152-64-30, SPLASH: BLACK/145-17-00" title="One colorway, or up to 4 separated by commas. A part name before a colon (LOGO:, SPLASH:) is optional." />
             </div>
           </div>
 
@@ -678,6 +678,17 @@
   <!-- Floating Color Swatch Editor Popover -->
   <div id="swatchEditorPopover" class="popover-menu swatch-editor-popover hidden no-print">
     <div class="swatch-editor-title">Edit Color Swatch Banner</div>
+    <div class="sw-colors-bar">
+      <div id="swEditColorList" class="sw-color-list" role="tablist" aria-label="Swatch colors"></div>
+      <button type="button" id="swEditAddColorBtn" class="btn btn-light btn-xs" title="Add another color (up to 4) for a multi-color sockliner">+ Color</button>
+    </div>
+    <div class="field-group sw-label-row">
+      <label class="field-label" for="swEditLabelInput">Part <span class="field-hint-inline">(optional, e.g. LOGO, SPLASH)</span></label>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <input type="text" id="swEditLabelInput" class="field-input" placeholder="e.g. SPLASH BORDER" style="text-transform:uppercase;" />
+        <button type="button" id="swEditRemoveColorBtn" class="btn btn-danger-soft btn-xs" title="Remove this color">Remove</button>
+      </div>
+    </div>
     <div class="field-group">
       <label class="field-label" for="swEditNameInput">Color Name</label>
       <input type="text" id="swEditNameInput" list="coloroNamePresets" class="field-input" placeholder="e.g. RASPBERRY" />

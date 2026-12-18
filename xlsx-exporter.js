@@ -681,12 +681,24 @@
       };
 
       const PAD_BOTTOM = 76200;
+      // Swatch band: a classic single-color banner uses 510000 EMU; a taller stacked multi-color
+      // swatch gets a taller band (up to ~45% of the box) so every color stays readable.
+      let bandH = 510000;
+      if (colorDataUrl) {
+        const cIdx = mediaPool.registerImage(colorDataUrl);
+        const cpx = cIdx !== null ? readImagePixelSize(mediaPool.files[cIdx].bytes) : null;
+        if (cpx && cpx.w > 0 && cpx.h / cpx.w > 0.3) {
+          const maxBand = logoDataUrl ? Math.round(spanHeight * 0.45) : spanHeight - PAD_BOTTOM - 50000;
+          bandH = Math.max(510000, Math.min(maxBand, Math.round(2340000 * cpx.h / cpx.w)));
+        }
+      }
       if (colorDataUrl && logoDataUrl) {
         // 1st Picture (Color Swatch) in the top band of rStart, 2nd Picture (Logo) fills the rest of the span
-        addColRAnchor(colorDataUrl, 50000, 510000, 'Color', 'top');
-        addColRAnchor(logoDataUrl, 590000, spanHeight - PAD_BOTTOM - 590000, 'Logo');
+        addColRAnchor(colorDataUrl, 50000, bandH, 'Color', 'top');
+        const logoTop = 50000 + bandH + 30000;
+        addColRAnchor(logoDataUrl, logoTop, spanHeight - PAD_BOTTOM - logoTop, 'Logo');
       } else if (colorDataUrl) {
-        addColRAnchor(colorDataUrl, 50000, 510000, 'Color', 'top');
+        addColRAnchor(colorDataUrl, 50000, bandH, 'Color', 'top');
       } else if (logoDataUrl) {
         addColRAnchor(logoDataUrl, 95250, spanHeight - PAD_BOTTOM - 95250, 'Logo');
       }
