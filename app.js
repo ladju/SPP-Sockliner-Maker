@@ -2078,7 +2078,12 @@
     if (h > 0) el.style.height = (h + 2) + 'px';
   }
   function autoGrowAllCellTextareas(root) {
-    (root || document).querySelectorAll('textarea.cell-textarea, textarea.auto-grow').forEach(autoGrowTextarea);
+    // Measure all boxes in one pass: resizing them one at a time re-lays out the whole sheet for each
+    const list = Array.from((root || document).querySelectorAll('textarea.cell-textarea, textarea.auto-grow'))
+      .filter(el => el.offsetParent !== null);
+    list.forEach(el => { el.style.height = 'auto'; });
+    const heights = list.map(el => el.scrollHeight);
+    list.forEach((el, i) => { if (heights[i] > 0) el.style.height = (heights[i] + 2) + 'px'; });
   }
   document.addEventListener('input', (e) => {
     const t = e.target;
@@ -3398,7 +3403,21 @@
     const colorTextInp = document.getElementById('batchLogoColorInput');
     
     if (colorTextInp) {
+      // The browser matches suggestions against the whole box, so for a 2nd, 3rd... color
+      // put what is already typed in front of every suggestion.
+      let suggestPrefix = '';
       colorTextInp.addEventListener('input', () => {
+        const cut = Math.max(colorTextInp.value.lastIndexOf(','), colorTextInp.value.lastIndexOf(';'));
+        let prefix = cut >= 0 ? colorTextInp.value.slice(0, cut + 1) : '';
+        if (prefix) prefix += (colorTextInp.value.slice(cut + 1).match(/^\s*(?:[^:/]*:\s*)?/) || [''])[0];
+        const list = document.getElementById('coloroColorwayPresets');
+        if (list && prefix !== suggestPrefix) {
+          suggestPrefix = prefix;
+          list.querySelectorAll('option').forEach(o => {
+            if (o.dataset.base === undefined) o.dataset.base = o.value;
+            o.value = prefix + o.dataset.base;
+          });
+        }
         // When typing colorway name without a staged image or manual hex override, let named fallback update
         refreshBatchArtworkPreviewUI();
       });
@@ -3579,6 +3598,20 @@
   const LOGO_ROTATE_STEP = 3;
   const LOGO_FP_SIDE = 200;           // remembered and pasted logos are measured at the same size
   const rotatedFingerprintCache = new Map();
+  // Let the page repaint and react in the middle of long work. (A message, not a timer:
+  // timers are slowed to one a second once the user switches to another tab.)
+  // Only pauses once the current stretch of work has run long enough to be noticed.
+  let lastYieldAt = 0;
+  function yieldToPage() {
+    if (performance.now() - lastYieldAt < 50) return null;
+    return new Promise(done => {
+      const resolve = () => { lastYieldAt = performance.now(); done(); };
+      const ch = new MessageChannel();
+      ch.port1.onmessage = () => { ch.port1.close(); resolve(); };
+      ch.port2.postMessage(0);
+    });
+  }
+
   async function computeRotatedFingerprints(dataUrl) {
     if (rotatedFingerprintCache.has(dataUrl)) return rotatedFingerprintCache.get(dataUrl);
     const img = await loadImageEl(dataUrl);
@@ -3588,6 +3621,8 @@
     for (let a = 0; a < 360; a += LOGO_ROTATE_STEP) {
       const fp = fingerprintFromImage(img, a, false, LOGO_FP_SIDE, bg);
       if (fp) list.push(fp);
+      const pause = yieldToPage();
+      if (pause) await pause;
     }
     if (rotatedFingerprintCache.size >= 4) rotatedFingerprintCache.delete(rotatedFingerprintCache.keys().next().value);
     rotatedFingerprintCache.set(dataUrl, list);
@@ -3855,7 +3890,9 @@
     }
     if (!fps.length) return [];
     const best = new Map();
-    for (const e of logoLibrary) {
+    for (const e of logoLibrary.slice()) {
+      const pause = yieldToPage();
+      if (pause) await pause;
       const rule = appState.modelRules.find(r => r.id === e.ruleId)
         || appState.modelRules.find(r => normRuleName(r.name) === normRuleName(e.model));
       if (!rule) continue;
@@ -3960,7 +3997,16 @@
     box.classList.remove('hidden');
   }
 
-  async function detectModelForStagedLogo(dataUrl, pastedDataUrl) {
+  let logoDetectPending = null; // model detection still running for the staged logo
+
+  function detectModelForStagedLogo(dataUrl, pastedDataUrl) {
+    const run = runLogoDetection(dataUrl, pastedDataUrl).catch(err => console.warn('Logo detection failed:', err));
+    logoDetectPending = run;
+    run.then(() => { if (logoDetectPending === run) logoDetectPending = null; });
+    return run;
+  }
+
+  async function runLogoDetection(dataUrl, pastedDataUrl) {
     const token = ++logoMatchToken;
     logoModelMatches = [];
     renderLogoModelMatches();
@@ -5210,7 +5256,17 @@
     renderBatchArtChips();
   })();
 
-  document.getElementById('generateBatchRowsBtn').addEventListener('click', () => {
+  let generateWaiting = false;
+  document.getElementById('generateBatchRowsBtn').addEventListener('click', async () => {
+    // A logo was just pasted: wait for the model to be detected, so rows use the right Model Rule
+    if (logoDetectPending) {
+      if (generateWaiting) return;
+      generateWaiting = true;
+      commitBatchArtInput();
+      showToast('Checking the logo…', 'info');
+      while (logoDetectPending) await logoDetectPending;
+      generateWaiting = false;
+    }
     const sh = getActiveSheet();
     const rule = getActiveSheetRule();
     if (!sh || !rule) return;
