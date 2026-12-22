@@ -2428,6 +2428,7 @@ body:has(.modal-backdrop:not(.hidden)) .toast-stack {
 .status-pill-cloud.hidden { display: none; }
 .status-pill-cloud.is-busy { color: #fde68a; border-color: rgba(250, 204, 21, 0.35); background: rgba(250, 204, 21, 0.1); }
 .status-pill-cloud.is-error { color: #fecaca; border-color: rgba(248, 113, 113, 0.45); background: rgba(248, 113, 113, 0.12); }
+.logo-lib-nothumb { font-size: 11px; color: #94a3b8; text-align: center; padding: 4px; }
 </style>
 </head>
 <body>
@@ -9418,6 +9419,7 @@ window.PWI_CLOUD_CONFIG = {
     if (existing) {
       existing.t = Date.now();
       existing.model = rule.name;
+      if (!existing.thumb && fp.thumb) existing.thumb = fp.thumb; // picture lost: use this one
     } else {
       const id = newLogoId();
       logoLibrary.push({ id, gid: opts.gid || id, h: fp.h, ar: Math.round(fp.ar * 100) / 100, ruleId: rule.id, model: rule.name, thumb: fp.thumb, t: Date.now() });
@@ -9698,7 +9700,7 @@ window.PWI_CLOUD_CONFIG = {
             const e = g.entries[0];
             return `
             <div class="logo-lib-card" data-logo-lib-gid="${escHtml(g.gid)}">
-              <div class="logo-lib-thumb">${e.thumb ? `<img src="${escHtml(e.thumb)}" alt="Saved logo" />` : ''}</div>
+              <div class="logo-lib-thumb">${e.thumb ? `<img src="${escHtml(e.thumb)}" alt="Saved logo" />` : '<span class="logo-lib-nothumb" title="The design is saved; its preview picture comes back the next time this logo is used">No preview</span>'}</div>
               <div class="logo-lib-meta">${sec.orphan ? `Was: ${escHtml(e.model || '?')} · ` : ''}Saved ${escHtml(fmtLogoDate(g.t))}</div>
               <div class="logo-lib-actions">
                 <span class="logo-lib-label">Model</span>
@@ -10092,8 +10094,17 @@ window.PWI_CLOUD_CONFIG = {
         // moved by someone else: like a local move, don't learn it back for the old model
         forgetLogoEntries([{ h: local.h, ruleId: local.ruleId }]);
       }
+      // Picture missing in the team copy but still here: keep ours and send it back
+      const refillThumb = !entry.thumb && local?.thumb && local.h === entry.h;
+      if (refillThumb) entry.thumb = local.thumb;
+      // Brought back after a delete: allow it to be learned again for this model
+      if (logoForgotten.some(f => f.h === h && f.ruleId === entry.ruleId)) {
+        logoForgotten = logoForgotten.filter(f => !(f.h === h && f.ruleId === entry.ruleId));
+        saveStoredJson(LOGO_FORGOTTEN_KEY, logoForgotten);
+      }
       if (local) logoLibrary[idx] = entry; else logoLibrary.push(entry);
-      cloudSync.state.pushedLogos[id] = t;
+      if (refillThumb) delete cloudSync.state.pushedLogos[id];
+      else cloudSync.state.pushedLogos[id] = t;
       changed = true;
     });
     return changed;
@@ -10716,7 +10727,13 @@ window.PWI_CLOUD_CONFIG = {
   function lockBatchArtText(text) {
     const codes = splitArtText(text);
     let flash = '';
-    for (const code of codes) {
+    for (let code of codes) {
+      // A code split around its slash (P9903HB/ then 71G, or P9903HB then /71G) is one code
+      const last = batchArtTokens[batchArtTokens.length - 1];
+      if (last && (last.endsWith('/') || code.startsWith('/'))) {
+        batchArtTokens.pop();
+        code = (last + code).replace(/\/{2,}/g, '/');
+      }
       if (batchArtTokens.includes(code)) flash = code; // already there: just highlight it
       else batchArtTokens.push(code);
     }
@@ -10781,6 +10798,9 @@ window.PWI_CLOUD_CONFIG = {
       }
     }, 0), true);
     input.addEventListener('blur', () => {
+      // Switching to another window or tab (e.g. to copy the next code from the techpack)
+      // is not "done typing": keep the text as it is, the cursor comes back to it.
+      if (!document.hasFocus() || document.hidden) return;
       if (pointerDown) blurPending = true;
       else commitBatchArtInput();
     });

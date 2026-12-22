@@ -2420,3 +2420,4 @@ body:has(.modal-backdrop:not(.hidden)) .toast-stack {
 .status-pill-cloud.hidden { display: none; }
 .status-pill-cloud.is-busy { color: #fde68a; border-color: rgba(250, 204, 21, 0.35); background: rgba(250, 204, 21, 0.1); }
 .status-pill-cloud.is-error { color: #fecaca; border-color: rgba(248, 113, 113, 0.45); background: rgba(248, 113, 113, 0.12); }
+.logo-lib-nothumb { font-size: 11px; color: #94a3b8; text-align: center; padding: 4px; }
